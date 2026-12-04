@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idea Lab Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical shared workbench for two founders, calm and quick to scan
+   IDEA: a lab notebook pinned to a stage board; each idea is a specimen card moving left to right
+   PICTURE: the board itself, five stage columns of live cards, first thing on screen
+   COLOUR and TYPE: oxford blue band, white panels, magenta for score and actions; Red Hat Display + Red Hat Text
+   LAYOUT: blue header band, board full width, detail view as one calm column of section panels */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--soft:light-dark(#55627f,#9aa6c4);--line:light-dark(#d8deea,#22305a);--band:#0b1f4b;--acc:#e0115f;--acc2:light-dark(#fde7ef,#3a0f24);--ok:light-dark(#1d7a46,#5fd394);--red:light-dark(#b42318,#ff8a80);--redbg:light-dark(#fdecea,#3a1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 14px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--soft)}
+button.mini{min-height:32px;padding:4px 10px;font-size:13px;border-radius:8px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+textarea{resize:none;overflow:hidden;min-height:44px;line-height:1.45;display:block}
+a{color:var(--acc)}
+.top{background:var(--band);color:#fff;padding:22px max(4vw,16px) 18px}
+.top .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;max-width:1400px;margin:auto}
+.top h1{font-size:clamp(28px,4vw,40px)}
+.top p{margin:4px 0 0;color:#b9c4e3;font-size:14px}
+.top .acts{display:flex;gap:8px;flex-wrap:wrap}
+.top .acts button{background:transparent;color:#fff;border-color:#3a4f86}
+.top .acts button.on{background:#fff;color:var(--band)}
+.top .acts button.pri{background:var(--acc);border-color:var(--acc)}
+main{max-width:1400px;margin:auto;padding:18px max(4vw,16px) 60px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.bar input{max-width:280px}.bar select{width:auto}
+.note{font-size:14px;color:var(--soft)}
+.board{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.col{background:light-dark(#e3e8f2,#0c1633);border-radius:14px;padding:10px;scroll-snap-align:start;min-height:200px}
+.col h3{font-size:15px;display:flex;justify-content:space-between;padding:4px 4px 10px;color:var(--soft)}
+.card{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.card:hover{border-color:var(--acc)}
+.card b{font-family:"Red Hat Display";font-size:17px;display:block;line-height:1.2}
+.card .p{font-size:14px;color:var(--soft);margin:6px 0 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.chip{border-radius:99px;padding:2px 9px;font-size:13px;background:light-dark(#eef1f7,#1a2750);white-space:nowrap}
+.chip.score{background:var(--acc2);color:var(--acc);font-weight:600}
+.chip.Parked,.chip.Dropped{background:light-dark(#f2f2f2,#262a36);color:var(--soft)}
+.chip.Go{background:light-dark(#e5f4e4,#12351f);color:var(--ok)}
+.chip.blk{background:var(--redbg);color:var(--red);font-weight:600}
+.chip.tag{background:transparent;border:1px solid var(--line);color:var(--soft)}
+.empty{padding:30px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:14px}
+.detail{max-width:1040px;margin:auto}
+.dhead{display:grid;gap:12px;margin-bottom:16px}
+.dhead input.title{font-family:"Red Hat Display";font-size:clamp(24px,3.4vw,36px);font-weight:700;border-color:transparent;background:transparent;padding:4px 0}
+.dhead input.title:hover,.dhead input.title:focus{border-color:var(--line);background:var(--panel);padding:4px 8px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-family:"Red Hat Display",system-ui,sans-serif;font-size:17px;color:var(--ink);font-weight:700;margin:4px 0 6px;padding-left:10px;border-left:4px solid var(--acc);line-height:1.2}
+.fields>div{display:flex;flex-direction:column}
+.next{background:var(--acc2);border-radius:14px;padding:14px 18px;margin-bottom:12px}
+.next h2{font-size:18px;margin-bottom:6px}
+.next ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.next li{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.next li.ok{color:var(--soft);text-decoration:line-through}
+details.sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
+details.sec>summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:44px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary h2{font-size:20px}
+details.sec>summary span{font-size:13px;color:var(--soft)}
+details.sec>summary::after{content:"+";font-size:22px;color:var(--soft)}
+details.sec[open]>summary::after{content:"\2212"}
+.body{padding:0 18px 18px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 16px}
+h4{font-family:"Red Hat Display";font-size:19px;margin:24px 0 10px}
+.rows{display:grid;gap:8px}
+.r{display:grid;gap:6px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:8px}
+.r.done .txt{text-decoration:line-through;color:var(--soft)}
+.hdr{display:grid;gap:6px;font-family:"Red Hat Display",system-ui,sans-serif;font-size:15px;color:var(--ink);font-weight:700;padding:0 9px}
+.x{width:44px;padding:0;color:var(--soft)}
+.ck{width:44px;height:44px;accent-color:var(--acc);margin:0}
+.lk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:14px}.lk[hidden]{display:none}.lk a{font-weight:600;text-decoration:none;overflow-wrap:anywhere}.lk a:hover{text-decoration:underline}
+.calc{font-size:14px;color:var(--soft);grid-column:1/-1}
+.calc b{color:var(--ink)}
+.add{margin-top:8px}
+.scroll{overflow-x:auto}
+table.sc{width:100%;border-collapse:collapse;font-size:15px}
+table.sc th,table.sc td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.sc th{font-size:13px;color:var(--soft)}
+table.sc td.n,table.sc th.n{text-align:right;white-space:nowrap}
+table.cmp{min-width:760px}
+.total{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:14px 0}
+.total strong{font-family:"Red Hat Display";font-size:44px;color:var(--acc);line-height:1}
+.status{position:fixed;right:16px;bottom:16px;background:var(--band);color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.status.show{opacity:1}
+.who{font-size:13px;color:var(--soft)}
+.tl{display:grid;gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box h3{font-size:18px;margin-bottom:8px}
+.dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px;z-index:5}
+.dlg.on{display:grid}
+.dlg>div{background:var(--panel);border-radius:14px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px}
+.dlg .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:900px){.board{grid-template-columns:repeat(5,minmax(78vw,1fr))}.r{grid-template-columns:1fr 1fr!important}.r>.x{justify-self:end}.r>.c:has(.ck){grid-column:1/-1}.hdr{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="row">
+ <div><h1>Idea Lab</h1><p id="sub">Loading the shared board…</p></div>
+ <div class="acts"><button id="vBoard" class="on">Board</button><button id="vTasks">All tasks</button><button id="vCmp">Compare</button><button id="newBtn" class="pri">+ New idea</button></div>
+</div></header>
+<main id="app"><div class="empty">Loading ideas…</div></main>
+<div class="status" id="st">Saved</div>
+<div class="dlg" id="dlg"><div><h2 id="dT">New idea</h2><div id="dB"></div><div class="btns"><button class="ghost" id="dNo">Cancel</button><button class="pri" id="dYes">OK</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="backend.js"></script>
+<script>
+{
+const STAGES=["Spark","Research","Numbers & feasibility","Test","Decision"];
+const STATUS=["Active","Parked","Go","Dropped"];
+const CRIT=[["demand","Demand",20],["margin","Margin",20],["gap","Gap vs competition",15],["ease","Ease of starting",15],["risk","Legal and operational risk",15],["excite","Excitement and fit",15]];
+const EVID=["Guess","Researched","Tested"];
+const RESULTS=["Not run","Running","Passed","Failed","Inconclusive"];
+const OV=[["pitch","One-line pitch"],["description","Description"],["market","Market"],["whyLike","Why we like it"],["worries","What worries us"],["unknowns","Biggest unknowns"],["related","Link to other ideas"],["links","Links"]];
+const RS=[["customer","Customer: who"],["problem","Customer: problem or wish"],["howBuy","Customer: how they buy today"],["product","Product: what we sell"],["angle","Product: our angle"],["bgCheck","Bulgaria check"],["sourcing","Sourcing"]];
+const TBL={
+ competitors:{add:"competitor",cols:[["name","Brand","in",1.1],["product","Product","ta",1.5],["country","Market","in",.8],["price","Price","in",.8],["url","Link (https)","in",1],["notes","Notes, strengths, weaknesses","ta",1.6]]},
+ signals:{add:"demand signal",cols:[["type","Type","sel",.9,["Search volume","Google Trends","Social","Marketplace reviews","Shop or salon price","Survey","Investment","Market size","Other"]],["note","Note","ta",2],["url","Source (https)","in",1],["date","Date","in",.6]]},
+ suppliers:{add:"supplier",cols:[["name","Name","in",1.1],["country","Country","in",.7],["moq","Min. order","in",.7],["unit","Unit price","in",.7],["sample","Sample","sel",.8,["Not asked","Requested","Received"]],["url","Link (https)","in",1],["notes","Notes","ta",1.5]]},
+ legal:{add:"item",cols:[["done","","chk",0],["text","Item","ta",2],["notes","What we found / status","ta",1.6]],task:true},
+ tests:{add:"test",cols:[["name","What we test and how","ta",1.8],["cost","Cost €","in",.5],["time","Time","in",.5],["pass","Pass mark (set before)","ta",1.2],["result","Result","sel",.8,RESULTS],["outcome","What happened","ta",1.2]]},
+ tasks:{add:"question or task",cols:[["done","","chk",0],["text","Question or task","ta",2],["type","Type","sel",.8,["Question","Research","To-do"]],["prio","Priority","sel",.7,["High","Medium","Low"]],["who","Who","who",.8],["answer","Answer and source","ta",1.5]]}
+};
+let db=null,user=null,me=null,ideas=[],gen={id:"__general",title:"General",tasks:[]},names={},view="board",cur=null,canWrite=true,pending=false,loaded=false,q="",fStatus="Active",tf="all";
+const app=document.getElementById("app"),sub=document.getElementById("sub");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>/^https:\/\//i.test(String(u||"").trim())?String(u).trim():"";
+const eur=n=>isFinite(n)?(Math.round(n*100)/100).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2}):"–";
+const num=v=>{const n=parseFloat(String(v??"").replace(/[^\d.,-]/g,"").replace(",","."));return isNaN(n)?null:n};
+const flash=t=>{const s=document.getElementById("st");s.textContent=t;s.classList.add("show");clearTimeout(flash.t);flash.t=setTimeout(()=>s.classList.remove("show"),1600)};
+const nm=id=>id?(names[id]||"Someone"):"";
+const ago=iso=>{if(!iso)return"";const d=(Date.now()-new Date(iso))/6e4;return d<1?"just now":d<60?Math.round(d)+" min ago":d<1440?Math.round(d/60)+" h ago":new Date(iso).toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+const L=(i,a)=>(i[a]||[]).length;
+function score(i){const s=i.scores||{};let t=0,miss=[];for(const[k,,w]of CRIT){const v=num(s[k]?.v);if(v==null)miss.push(k);else t+=w*v/5}return{t:Math.round(t),miss}}
+function scoreLabel(i){const{t,miss}=score(i);if(miss.length===CRIT.length)return i.scoreNote||"";if(miss.length===1&&miss[0]==="excite")return t+3+"–"+(t+15);return miss.length?t+"+ (incomplete)":String(t)}
+function backed(i){const s=i.scores||{};return CRIT.filter(([k])=>s[k]&&(s[k].e==="Researched"||s[k].e==="Tested")).length}
+function offerCalc(o){const p=num(o.price),c=num(o.cost)||0,m=num(o.mkt)||0,net=p!=null?p/1.2:NaN,pr=net-c-m;return{net,pr,mg:pr/net}}
+function bestOffer(i){let b=null;for(const o of i.offers||[]){const c=offerCalc(o);if(isFinite(c.pr)&&(!b||c.pr>b.pr))b=c}return b}
+function openTasks(i){return(i.tasks||[]).filter(t=>!t.done).length}
+
+async function save(id,patch){
+ if(!db||!canWrite){flash("You can view but not edit");return}
+ const body=Object.assign({},patch,{updatedAt:new Date().toISOString(),updatedBy:me||null});
+ try{
+  if(id==="__general"){gen=Object.assign({},gen,body);const g=Object.assign({},gen);delete g.id;await db.doc("meta/general").set(g)}
+  else{const ix=ideas.findIndex(x=>x.id===id);if(ix>-1)ideas[ix]=Object.assign({},ideas[ix],body);await db.doc("ideas/"+id).update(body)}
+  flash("Saved")}
+ catch(e){if(e&&e.code==="invalid_argument"){canWrite=false;flash("You don't have edit access");render()}else if(e&&e.code==="unavailable"){setTimeout(()=>save(id,patch),800+Math.random()*700)}else flash("Not saved: "+(e&&e.message||"error"))}
+}
+const byId=id=>id==="__general"?gen:ideas.find(x=>x.id===id);
+async function loadNames(){const ids=new Set();if(me)ids.add(me);for(const i of [...ideas,gen]){i.updatedBy&&ids.add(i.updatedBy);i.createdBy&&ids.add(i.createdBy);(i.tasks||[]).forEach(t=>t.who&&ids.add(t.who))}
+ if(!user||!ids.size)return;try{const ps=await user.profiles([...ids]);for(const id of ids)names[id]=(ps[id]&&ps[id].name)||"Someone";if(me)names[me]=(names[me]||"You")+" (you)"}catch(e){}}
+
+function urlsIn(t){return[...new Set((String(t||"").match(/https:\/\/[^\s<>"']+/g)||[]).map(u=>u.replace(/[.,;:)\]]+$/,"")))]}
+function lkLabel(u){try{const x=new URL(u);let p=x.pathname.replace(/\/$/,"");p=p.length>28?p.slice(0,26)+"…":p;return x.hostname.replace(/^www\./,"")+p}catch(e){return u}}
+function lk(t){let d=t.nextElementSibling;if(!d||!d.classList.contains("lk")){d=document.createElement("div");d.className="lk";t.after(d)}const urls=urlsIn(t.value);d.innerHTML=urls.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(lkLabel(u))} &#8599;</a>`).join("");d.hidden=!urls.length}
+function fitAll(){app.querySelectorAll("textarea").forEach(t=>{lk(t);fit(t)})}
+function fit(t){if(!t.offsetParent)return;t.style.height="auto";t.style.height=(t.scrollHeight+2)+"px"}
+function render(){
+ if(!loaded)return;requestAnimationFrame(fitAll);
+ for(const[b,v]of[["vBoard","board"],["vTasks","tasks"],["vCmp","compare"]])document.getElementById(b).classList.toggle("on",view===v);
+ const act=ideas.filter(i=>(i.status||"Active")==="Active").length;
+ sub.textContent=ideas.length+" ideas, "+act+" active, "+[...ideas,gen].reduce((a,i)=>a+openTasks(i),0)+" open tasks"+(canWrite?"":" · view only");
+ if(view==="detail"&&cur)return renderDetail();
+ if(view==="tasks")return renderTasks();
+ if(view==="compare")return renderCompare();
+ renderBoard();
+}
+function renderBoard(){
+ const list=ideas.filter(i=>(fStatus==="All"||(i.status||"Active")===fStatus)&&(!q||(i.title+" "+(i.pitch||"")).toLowerCase().includes(q)));
+ let h=`<div class="bar"><input id="q" type="search" placeholder="Search ideas" value="${esc(q)}" aria-label="Search ideas"><select id="fs" aria-label="Filter by status">${["Active","Parked","Go","Dropped","All"].map(s=>`<option ${s===fStatus?"selected":""}>${s}</option>`).join("")}</select><span class="note">Open a card to see and edit everything about the idea.</span></div>`;
+ if(!ideas.length)h+=`<div class="empty">No ideas yet. Press <b>+ New idea</b> to add the first one.</div>`;
+ else h+=`<div class="board">${STAGES.map(s=>{const c=list.filter(i=>(i.stage||"Spark")===s);return`<section class="col"><h3>${esc(s)}<span>${c.length}</span></h3>${c.map(card).join("")||`<div class="note" style="padding:6px">Nothing here</div>`}</section>`}).join("")}</div>`;
+ app.innerHTML=h;
+ app.querySelectorAll(".card").forEach(b=>b.onclick=()=>go(b.dataset.id));
+ const qi=document.getElementById("q");qi.oninput=()=>{q=qi.value.toLowerCase();const p=qi.selectionStart;renderBoard();const n=document.getElementById("q");n.focus();n.setSelectionRange(p,p)};
+ document.getElementById("fs").onchange=e=>{fStatus=e.target.value;renderBoard()};
+}
+function card(i){const sl=scoreLabel(i),ot=openTasks(i);
+ return`<button class="card" data-id="${esc(i.id)}"><b>${esc(i.title||"Untitled")}</b><div class="p">${esc(i.pitch||"No pitch yet")}</div><div class="meta">${sl?`<span class="chip score">Score ${esc(sl)}</span>`:""}<span class="chip ${esc(i.status||"Active")}">${esc(i.status||"Active")}</span>${ot?`<span class="chip">${ot} open</span>`:""}${i.blocker?`<span class="chip blk" title="${esc(i.blocker)}">Blocker</span>`:""}</div>${i.updatedAt?`<div class="who" style="margin-top:8px">Edited ${esc(ago(i.updatedAt))}${i.updatedBy?" by "+esc(nm(i.updatedBy)):""}</div>`:""}</button>`}
+
+function sec(key,title,hint,inner,open){return`<details class="sec" data-k="${key}" ${open?"open":""}><summary><div><h2>${esc(title)}</h2>${hint?`<span>${esc(hint)}</span>`:""}</div></summary><div class="body">${inner}</div></details>`}
+const ro=()=>canWrite?"":"disabled";
+function people(){return Object.keys(names)}
+function cell(c,v){return`<div class="c">${cellIn(c,v)}</div>`}
+function cellIn(c,v){const[k,lab,t,,opts]=c;const al=`aria-label="${esc(lab||k)}" ${ro()}`;
+ if(t==="chk")return`<input type="checkbox" class="ck" data-k="${k}" ${v?"checked":""} ${al}>`;
+ if(t==="ta")return`<textarea data-k="${k}" rows="2" ${k==="text"?'class="txt"':""} ${al}>${esc(v)}</textarea>`;
+ if(t==="sel")return`<select data-k="${k}" ${al}><option value="">–</option>${opts.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
+ if(t==="who")return`<select data-k="${k}" ${al}><option value="">Anyone</option>${people().map(p=>`<option value="${esc(p)}" ${p===v?"selected":""}>${esc(names[p])}</option>`).join("")}</select>`;
+ return`<textarea data-k="${k}" rows="1" ${al}>${esc(v)}</textarea>`}
+function rowsHtml(a,items,iid,opt){opt=opt||{};const T=TBL[a];const tpl=T.cols.map(c=>c[2]==="chk"?"44px":c[3]+"fr").join(" ")+(T.task?" 44px":"")+(opt.noDel?"":" 44px");
+ return`<div class="hdr" style="grid-template-columns:${tpl}">${T.cols.map(c=>`<span>${esc(c[1])}</span>`).join("")}${T.task?"<span></span>":""}${opt.noDel?"":"<span></span>"}</div><div class="rows">${items.map(({it,n})=>`<div class="r ${it.done?"done":""}" style="grid-template-columns:${tpl}" data-a="${a}" data-n="${n}" data-i="${esc(iid)}">${T.cols.map(c=>cell(c,it[c[0]])).join("")}${T.task?`<button class="x" data-mk title="Make this a task" aria-label="Make this a task" ${ro()}>&rarr;</button>`:""}${opt.noDel?"":`<button class="x" data-del title="Remove" aria-label="Remove row" ${ro()}>&times;</button>`}</div>`).join("")}</div>`}
+const idx=arr=>(arr||[]).map((it,n)=>({it,n}));
+function tableSec(i,a){return rowsHtml(a,idx(i[a]),i.id)+`<button class="add" data-add="${a}" ${ro()}>+ Add ${TBL[a].add}</button>`}
+function fieldGrid(i,list){return`<div class="fields">${list.map(([k,l])=>`<div><label for="f-${k}">${l}</label><textarea id="f-${k}" data-f="${k}" rows="${k==="pitch"||k==="market"?1:2}" ${ro()}>${esc(i[k])}</textarea></div>`).join("")}</div>`}
+function linkList(t){const urls=String(t||"").match(/https:\/\/[^\s)<>"']+/g)||[];return urls.length?`<div class="meta" style="margin-top:8px">${urls.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\/(www\.)?/,"").slice(0,40))}</a>`).join(" · ")}</div>`:""}
+
+function renderDetail(){
+ const i=ideas.find(x=>x.id===cur);if(!i){view="board";return render()}
+ const openSet=new Set([...app.querySelectorAll("details.sec[open]")].map(d=>d.dataset.k));const first=!app.querySelector(".detail");
+ const isOpen=k=>first?k==="verdict":openSet.has(k);
+ const s=score(i),sl=scoreLabel(i),st=i.stage||"Spark";
+ let h=`<div class="detail"><div class="bar"><button class="ghost" id="back">&larr; All ideas</button><span class="who">${i.updatedAt?"Last edited "+esc(ago(i.updatedAt))+(i.updatedBy?" by "+esc(nm(i.updatedBy)):""):""}</span></div>
+ <div class="dhead"><input class="title" data-f="title" value="${esc(i.title)}" aria-label="Idea title" ${ro()}>
+ <div class="grid3"><div><label for="stg">Stage</label><select id="stg" data-f="stage" ${ro()}>${STAGES.map(x=>`<option ${x===st?"selected":""}>${x}</option>`).join("")}</select></div>
+ <div><label for="sts">Status</label><select id="sts" data-f="status" ${ro()}>${STATUS.map(x=>`<option ${x===(i.status||"Active")?"selected":""}>${x}</option>`).join("")}</select></div>
+ <div><label>Score</label><div class="chip score" style="display:inline-block;padding:10px 14px;font-size:16px">${esc(sl||"not scored")}</div></div>
+ <div><label for="dl">Full write-up (link)</label><input id="dl" data-f="docUrl" value="${esc(i.docUrl)}" placeholder="https://…" ${ro()}></div></div>
+ ${safeUrl(i.docUrl)?`<a href="${esc(safeUrl(i.docUrl))}" target="_blank" rel="noopener">Open the full write-up &rarr;</a>`:""}
+ ${i.blocker?`<div><span class="chip blk">Key blocker</span> ${esc(i.blocker)}</div>`:""}</div>
+ `;
+ h+=sec("verdict","Verdict and concept","The recommendation and the sharpest version of the idea",`<textarea data-f="verdict" rows="8" ${ro()}>${esc(i.verdict)}</textarea>`,isOpen("verdict"));
+ h+=sec("overview","Overview","Pitch, description, why we like it, worries, links",fieldGrid(i,OV),isOpen("overview"));
+ h+=sec("research","Research",L(i,"signals")+" demand signals",fieldGrid(i,RS)+`<h4>Demand signals</h4>${tableSec(i,"signals")}<h4>Other research notes</h4><textarea data-f="research" rows="5" ${ro()}>${esc(i.research)}</textarea>`,isOpen("research"));
+ h+=sec("comp","Competitors",L(i,"competitors")+" listed",tableSec(i,"competitors"),isOpen("comp"));
+ h+=sec("num","Numbers","Key blocker, notes and suppliers",`<div class="fields"><div><label for="kb">Key blocker (shows on the card)</label><textarea id="kb" data-f="blocker" rows="2" ${ro()}>${esc(i.blocker)}</textarea></div><div><label for="nn">Notes</label><textarea id="nn" data-f="numbersNotes" rows="2" ${ro()}>${esc(i.numbersNotes)}</textarea></div></div>
+ <h4>Suppliers</h4>${tableSec(i,"suppliers")}`,isOpen("num"));
+ const legal=i.legal||[];
+ h+=sec("legal","Legal and operations checklist",legal.filter(x=>x.done).length+" of "+legal.length+" done · → makes an item a task",tableSec(i,"legal"),isOpen("legal"));
+ h+=sec("test","Tests","Write the pass mark before you start",tableSec(i,"tests"),isOpen("test"));
+ const sc=i.scores||{};
+ h+=sec("score","Score and decision","Six weighted criteria, each 1–5",`<div class="scroll"><table class="sc"><thead><tr><th>Criterion</th><th class="n">Weight</th><th>Score</th><th>Evidence</th><th>Why</th></tr></thead><tbody>${CRIT.map(([k,l,w])=>{const v=sc[k]||{};return`<tr data-s="${k}"><td>${l}</td><td class="n">${w}%</td><td><select data-sk="v" aria-label="${l} score" ${ro()}><option value="">–</option>${[1,2,3,4,5].map(x=>`<option ${String(v.v)===String(x)?"selected":""}>${x}</option>`).join("")}</select></td><td><select data-sk="e" aria-label="${l} evidence" ${ro()}><option value="">–</option>${EVID.map(x=>`<option ${v.e===x?"selected":""}>${x}</option>`).join("")}</select></td><td><textarea data-sk="why" rows="1" aria-label="${l} reason" ${ro()}>${esc(v.why)}</textarea></td></tr>`}).join("")}</tbody></table></div>
+ <div class="total"><strong>${esc(sl||"–")}</strong><span class="note">${s.miss.length===CRIT.length?(i.scoreNote?"From the write-up; fill in the criteria to calculate it here":"Not scored yet"):(s.miss.length?"Missing: "+s.miss.map(k=>CRIT.find(c=>c[0]===k)[1]).join(", ")+". ":"out of 100. ")+backed(i)+" of 6 scores backed by research or tests. 70+ test it; 50–69 park or fix the weak criterion; below 50 drop."}</span></div>
+ <label for="dec">Decision log: Go / Park / Drop, reason, date, who</label><textarea id="dec" data-f="decision" rows="4" ${ro()}>${esc(i.decision)}</textarea>`,isOpen("score"));
+ h+=sec("tasks","Open questions and tasks",openTasks(i)+" open of "+L(i,"tasks"),tableSec(i,"tasks"),isOpen("tasks"));
+ h+=sec("notes","Notes and discussion","Anything else: thoughts, links you sent each other",`<textarea data-f="notes" rows="6" ${ro()}>${esc(i.notes)}</textarea>`,isOpen("notes"));
+ h+=`<div class="bar" style="margin-top:20px"><button class="ghost" id="delIdea" ${ro()}>Delete this idea</button></div></div>`;
+ app.innerHTML=h;bindDetail(i);
+}
+function addTask(iid,text,type){const t=byId(iid);save(iid,{tasks:[...(t.tasks||[]),{text,type:type||"To-do",prio:"Medium",done:false}]}).then(()=>{flash("Task added");render()})}
+function bindRows(root){
+ root.querySelectorAll(".r[data-a]").forEach(r=>{const a=r.dataset.a,n=+r.dataset.n,iid=r.dataset.i;
+  r.querySelectorAll("[data-k]").forEach(el=>el.addEventListener("change",()=>{const i=byId(iid);const arr=(i[a]||[]).map(x=>Object.assign({},x));if(!arr[n])return;arr[n][el.dataset.k]=el.type==="checkbox"?el.checked:el.value;save(iid,{[a]:arr}).then(render)}));
+  const d=r.querySelector("[data-del]");if(d)d.onclick=()=>{const i=byId(iid);save(iid,{[a]:(i[a]||[]).filter((_,k)=>k!==n)}).then(render)};
+  const m=r.querySelector("[data-mk]");if(m)m.onclick=()=>{const i=byId(iid);const it=(i[a]||[])[n];if(it&&it.text)addTask(iid,it.text,"Question")}});
+ root.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const a=b.dataset.add,iid=b.dataset.iid||cur,i=byId(iid);const blank={offers:{name:""},legal:{text:"",done:false},tests:{name:"",result:"Not run"},tasks:{text:"",done:false,type:"To-do",prio:"Medium"}}[a]||{};const k=b.closest("details,.box");const key=k&&(k.dataset.k||k.dataset.g);
+  save(iid,{[a]:[...(i[a]||[]),blank]}).then(()=>{render();const s=key&&app.querySelector(`details.sec[data-k="${key}"],.box[data-g="${key}"]`);const last=s&&[...s.querySelectorAll(`.r[data-a="${a}"]`)].pop();last&&last.querySelector("input:not([type=checkbox]),textarea").focus()})});
+}
+function bindDetail(i){
+ document.getElementById("back").onclick=()=>go(null);
+ app.querySelectorAll("[data-f]").forEach(el=>el.addEventListener("change",()=>{const v=el.value;if(el.dataset.f==="title"&&!v.trim()){el.value=i.title;return}save(i.id,{[el.dataset.f]:v}).then(render)}));
+ bindRows(app);
+ app.querySelectorAll("tr[data-s]").forEach(tr=>tr.querySelectorAll("[data-sk]").forEach(el=>el.addEventListener("change",()=>{const c=byId(i.id);const s=JSON.parse(JSON.stringify(c.scores||{}));s[tr.dataset.s]=Object.assign({},s[tr.dataset.s],{[el.dataset.sk]:el.value});save(i.id,{scores:s}).then(render)})));
+ document.getElementById("delIdea").onclick=()=>ask("Delete this idea?",`<p>“${esc(i.title)}” and everything in it will be removed for both of you. This can't be undone. To keep it out of the way instead, set its status to Parked or Dropped.</p>`,"Delete",async()=>{try{await db.doc("ideas/"+i.id).delete();flash("Deleted");go(null)}catch(e){flash("Not deleted")}});
+}
+const PR={High:0,Medium:1,Low:2};
+function renderTasks(){
+ const groups=[gen,...ideas].map(i=>({i,t:idx(i.tasks).filter(x=>!x.it.done&&(tf==="all"||(tf==="mine"&&x.it.who===me)||(tf==="high"&&x.it.prio==="High"))).sort((a,b)=>(PR[a.it.prio]??1)-(PR[b.it.prio]??1))}));
+ let h=`<div class="bar"><select id="tf" aria-label="Which tasks"><option value="all" ${tf==="all"?"selected":""}>All open tasks</option><option value="high" ${tf==="high"?"selected":""}>High priority</option><option value="mine" ${tf==="mine"?"selected":""}>Assigned to me</option></select><span class="note">Write the answer and its source, then tick the task to close it.</span></div><div class="tl">`;
+ for(const g of groups){if(!g.t.length&&g.i.id!=="__general")continue;
+  h+=`<section class="box" data-g="${esc(g.i.id)}"><h3>${g.i.id==="__general"?"General (all ideas)":`<a href="#i-${esc(g.i.id)}">${esc(g.i.title)}</a>`}</h3>${g.t.length?rowsHtml("tasks",g.t,g.i.id):`<p class="note">No open general tasks.</p>`}${g.i.id==="__general"?`<button class="add" data-add="tasks" data-iid="__general" ${ro()}>+ Add general task</button>`:""}</section>`}
+ app.innerHTML=h+`</div>`;
+ document.getElementById("tf").onchange=e=>{tf=e.target.value;renderTasks()};
+ bindRows(app);
+}
+function renderCompare(){
+ const list=ideas.filter(i=>(i.status||"Active")!=="Dropped").map(i=>({i,s:score(i),b:bestOffer(i)})).sort((a,b)=>(b.s.t||num(b.i.scoreNote)||0)-(a.s.t||num(a.i.scoreNote)||0));
+ const h=`<div class="bar"><span class="note">Every idea that is not dropped. Click a name to open it.</span></div><div class="scroll box"><table class="sc cmp"><thead><tr><th>Idea</th><th>Stage</th><th>Status</th><th class="n">Score</th>${CRIT.map(c=>`<th class="n">${esc(c[1].split(" ")[0])}</th>`).join("")}<th class="n">Backed</th><th class="n">Open tasks</th><th>Key blocker</th></tr></thead><tbody>${list.map(({i,b})=>`<tr><td><a href="#i-${esc(i.id)}">${esc(i.title)}</a></td><td>${esc(i.stage||"Spark")}</td><td>${esc(i.status||"Active")}</td><td class="n"><b>${esc(scoreLabel(i)||"–")}</b></td>${CRIT.map(([k])=>`<td class="n">${esc((i.scores||{})[k]?.v||"–")}</td>`).join("")}<td class="n">${backed(i)}/6</td><td class="n">${openTasks(i)}</td><td>${esc(i.blocker||"")}</td></tr>`).join("")}</tbody></table></div>`;
+ app.innerHTML=h;
+}
+function ask(title,html,yes,fn){const d=document.getElementById("dlg");document.getElementById("dT").textContent=title;document.getElementById("dB").innerHTML=html;const y=document.getElementById("dYes");y.textContent=yes;d.classList.add("on");const close=()=>d.classList.remove("on");document.getElementById("dNo").onclick=close;y.onclick=async()=>{if(await fn()!==false)close()};const f=d.querySelector("input");f&&f.focus()}
+document.getElementById("newBtn").onclick=()=>{if(!canWrite)return flash("You can view but not edit");ask("New idea",`<div><label for="nt">Title or pasted link</label><input id="nt" placeholder="e.g. Press-on nails"></div><div><label for="np">One-line pitch (optional)</label><input id="np"></div>`,"Add idea",async()=>{let t=document.getElementById("nt").value.trim();if(!t){document.getElementById("nt").focus();return false}
+ let links="";if(safeUrl(t)){links=t;try{t=new URL(t).hostname.replace(/^www\./,"")}catch(e){}}
+ const id=(t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"idea")+"-"+Math.random().toString(36).slice(2,6);
+ const now=new Date().toISOString();const body={title:t,pitch:document.getElementById("np").value.trim(),links,stage:"Spark",status:"Active",createdAt:now,createdBy:me||null,updatedAt:now,updatedBy:me||null,competitors:[],signals:[],offers:[],suppliers:[],legal:[],tests:[],tasks:[],scores:{}};
+ try{await db.doc("ideas/"+id).set(body);ideas.push(Object.assign({id},body));flash("Idea added");go(id)}catch(e){flash(e&&e.code==="quota_exceeded"?"Board is full":"Not added: no edit access?");return false}})};
+document.getElementById("vBoard").onclick=()=>go(null);
+document.getElementById("vTasks").onclick=()=>{location.hash="tasks"};
+document.getElementById("vCmp").onclick=()=>{location.hash="compare"};
+function go(id){location.hash=id?"i-"+id:"board"}
+function route(){const h=location.hash.slice(1);cur=null;if(h.startsWith("i-")){cur=h.slice(2);view="detail"}else if(h==="tasks"||h==="compare")view=h;else view="board";app.innerHTML="";render();window.scrollTo(0,0)}
+window.addEventListener("hashchange",route);
+app.addEventListener("input",e=>{if(e.target.matches("textarea")){lk(e.target);fit(e.target)}});
+app.addEventListener("toggle",e=>{if(e.target.matches("details"))e.target.querySelectorAll("textarea").forEach(fit)},true);
+window.addEventListener("resize",()=>{clearTimeout(window.__rt);window.__rt=setTimeout(fitAll,150)});
+document.addEventListener("focusout",()=>{setTimeout(()=>{const a=document.activeElement;if(pending&&!(a&&app.contains(a)&&a.matches("input,textarea,select"))){pending=false;render()}},0)});
+function refresh(){const a=document.activeElement;if(a&&app.contains(a)&&a.matches("input,textarea,select")){pending=true;return}render()}
+(async()=>{
+ ({db,user}=await window.IdeaLabBackend.init());
+ const timer=setTimeout(()=>{if(!loaded){app.innerHTML=`<div class="empty">The shared board can't be reached right now. Check your connection; it will load when the store answers.</div>`}},10000);
+ if(!db){clearTimeout(timer);app.innerHTML=`<div class="empty">Sign in to see and edit the shared board.</div>`;sub.textContent="Not signed in";return}
+ if(user){try{me=await user.id()}catch(e){}try{const c=await user.can("data.write");if(c===false)canWrite=false}catch(e){}}
+ db.doc("meta/general").onSnapshot(d=>{gen=Object.assign({tasks:[]},d.exists?d.data():{},{id:"__general",title:"General"});if(loaded)refresh()},()=>{});
+ db.collection("ideas").onSnapshot(async snap=>{
+  ideas=snap.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+  if(!snap.metadata.fromCache)clearTimeout(timer);
+  const first=!loaded;loaded=true;await loadNames();
+  if(first){route();return}
+  refresh();
+ },e=>{clearTimeout(timer);loaded=true;app.innerHTML=`<div class="empty">The board stopped updating. Reload the page to reconnect.</div>`});
+})();
+}
+</script>
+</body>
+</html>
