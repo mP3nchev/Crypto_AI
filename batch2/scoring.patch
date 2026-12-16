@@ -1,0 +1,78 @@
+--- a/row3/ASSET TIER CALCULATOR
++++ b/row3/ASSET TIER CALCULATOR
+@@ -43,7 +43,8 @@
+ 
+ const processedResults = scanResults.map(item => {
+   const data = item.json;
+-  const rankPosition = parseInt(data.rank_position) || 999;
++  const rankPosition=Number(data.rank_position);
++  if (!Number.isInteger(rankPosition)||rankPosition<1||rankPosition>20) throw Error('INVALID_RANK');
+   const tier = assignTier(rankPosition);
+   const tierConfig = TIER_CONFIG[tier];
+   
+--- a/row3/VOLUME SCORE CALCULATOR
++++ b/row3/VOLUME SCORE CALCULATOR
+@@ -74,15 +74,12 @@
+ 
+       const medianVolume1h = parseFloat(data.median_volume_1h || 0);
+ 
+-      const baseline_1h = medianVolume1h > 0
+-        ? medianVolume1h
+-        : (cs_volume / 24);
++      if (!(medianVolume1h>0)) throw Error('MISSING_MEDIAN');
++      const baseline_1h=medianVolume1h;
+ 
+       volumeRatio = candle_volume / baseline_1h;
+ 
+-      const baselineMethod = medianVolume1h > 0
+-        ? 'Median 1h (12h history)'
+-        : 'Simple Avg (24h/24)';
++      const baselineMethod='Median 1h (12h history)';
+ 
+       console.log(`  Baseline Method: ${baselineMethod}`);
+       console.log(`  Baseline (1h): ${baseline_1h.toFixed(2)}`);
+--- a/row4/RISK-REWARD FILTER
++++ b/row4/RISK-REWARD FILTER
+@@ -334,7 +334,7 @@
+       rr_filter_passed: false,
+       selected_for_telegram: false,
+       symbol: 'NO_SIGNAL',
+-      no_signal_reason: 'ALL_REJECTED_BY_RR_FILTER',
++      no_signal_reason: 'ALL_REJECTED_BY_RR_FILTER', b2_rr_rejected: rejectedSignals.map(a=>[a.json.symbol,a.json.rr_disqualification_reason]),
+       rejected_count: rejectedSignals.length,
+       rejection_reasons: rejectedSignals.reduce((acc, r) => {
+         const reason = r.json.rr_disqualification_reason;
+@@ -350,4 +350,5 @@
+ // =====================================================
+ // RETURN ONLY PASSED SIGNALS
+ // =====================================================
++for (const x of results) x.json.b2_rr_rejected=rejectedSignals.map(a=>[a.json.symbol,a.json.rr_disqualification_reason]);
+ return results;
+--- a/row4/HARD FILTERS ENFORCER
++++ b/row4/HARD FILTERS ENFORCER
+@@ -391,6 +391,7 @@
+ if (validSignals.length > 0) {
+   console.log(`📤 Passing ${validSignals.length} valid signals to Signal Ranking & Top 5 Selection`);
+   console.log(`\n💡 Note: Signals filtered with tier-aware dynamic score floors`);
++  validSignals[0].json.b2_rejected=rejectedSignals.map(x=>({symbol:x.json.symbol,reasons:x.json.failed_filters,checks:x.json.filter_checks}));
+   return validSignals;
+ } else {
+   console.log(`⚠️ NO VALID SIGNALS - All signals were filtered out`);
+@@ -409,7 +410,7 @@
+         tier: s.json.tier,
+         total_score: s.json.total_score,
+         dynamic_floor: s.json.dynamic_score_floor,
+-        reasons: s.json.failed_filters
++        checks:s.json.filter_checks,reasons: s.json.failed_filters
+       })),
+       timestamp: new Date().toISOString()
+     }
+--- a/row3/SCORE AGGREGATOR
++++ b/row3/SCORE AGGREGATOR
+@@ -383,4 +383,5 @@
+ console.log(`Excluded (null): ${results.filter(r => r === null).length}`);
+ 
+ // [A-10] filter(Boolean) removes nulls from WEIGHTS_MISSING / invalid-weights guard.
+-return results.filter(Boolean);
++const ready=results.filter(Boolean);
++return ready.length?ready:[{json:{b2_empty:true}}];
