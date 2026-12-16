@@ -425,3 +425,753 @@ module.exports = function parameters(ids) {
   input.jsCode = input.jsCode.replace('__SYMBOL_IDS__', '{' + Object.entries(local).map(([k,v])=>k+':'+v).join(',') + '}');
   return config;
 };
+
+// Manual control path only. Existing trigger and downstream nodes are referenced by name.
+// Each connection lists source, output index, target, input index.
+module.exports.connections = [
+ [
+  "When clicking ‘Execute workflow’",
+  0,
+  "B1 Run Inputs",
+  0
+ ],
+ [
+  "B1 Run Inputs",
+  0,
+  "B1 Binance clock",
+  0
+ ],
+ [
+  "B1 Binance clock",
+  0,
+  "B1 Binance clock status",
+  0
+ ],
+ [
+  "B1 Binance clock status",
+  0,
+  "B1 Binance clock retry",
+  0
+ ],
+ [
+  "B1 Binance clock retry",
+  0,
+  "B1 Binance clock wait",
+  0
+ ],
+ [
+  "B1 Binance clock retry",
+  1,
+  "B1 Binance clock OK",
+  0
+ ],
+ [
+  "B1 Binance clock wait",
+  0,
+  "B1 Binance clock",
+  0
+ ],
+ [
+  "B1 Binance clock OK",
+  0,
+  "B1 Cycle Context",
+  0
+ ],
+ [
+  "B1 Cycle Context",
+  0,
+  "B1 Binance Fetch Symbols",
+  0
+ ],
+ [
+  "B1 Binance Fetch Symbols",
+  0,
+  "B1 Binance Fetch Symbols status",
+  0
+ ],
+ [
+  "B1 Binance Fetch Symbols status",
+  0,
+  "B1 Binance Fetch Symbols retry",
+  0
+ ],
+ [
+  "B1 Binance Fetch Symbols retry",
+  0,
+  "B1 Binance Fetch Symbols wait",
+  0
+ ],
+ [
+  "B1 Binance Fetch Symbols retry",
+  1,
+  "B1 Binance Fetch Symbols OK",
+  0
+ ],
+ [
+  "B1 Binance Fetch Symbols wait",
+  0,
+  "B1 Binance Fetch Symbols",
+  0
+ ],
+ [
+  "B1 Binance Fetch Symbols OK",
+  0,
+  "B1 Separation of Requests",
+  0
+ ],
+ [
+  "B1 Separation of Requests",
+  0,
+  "B1 HTTP POST TAAPI BULK",
+  0
+ ],
+ [
+  "B1 HTTP POST TAAPI BULK",
+  0,
+  "B1 HTTP POST TAAPI BULK status",
+  0
+ ],
+ [
+  "B1 HTTP POST TAAPI BULK status",
+  0,
+  "B1 HTTP POST TAAPI BULK retry",
+  0
+ ],
+ [
+  "B1 HTTP POST TAAPI BULK retry",
+  0,
+  "B1 HTTP POST TAAPI BULK wait",
+  0
+ ],
+ [
+  "B1 HTTP POST TAAPI BULK retry",
+  1,
+  "B1 HTTP POST TAAPI BULK OK",
+  0
+ ],
+ [
+  "B1 HTTP POST TAAPI BULK wait",
+  0,
+  "B1 HTTP POST TAAPI BULK",
+  0
+ ],
+ [
+  "B1 HTTP POST TAAPI BULK OK",
+  0,
+  "B1 TAAPI RESPONSE PROCESSOR",
+  0
+ ],
+ [
+  "B1 TAAPI RESPONSE PROCESSOR",
+  0,
+  "B1 Valid indicators",
+  0
+ ],
+ [
+  "B1 Valid indicators",
+  0,
+  "B1 Valid BTCUSDT",
+  0
+ ],
+ [
+  "B1 Valid indicators",
+  1,
+  "B1 Rejected input",
+  0
+ ],
+ [
+  "B1 Valid BTCUSDT",
+  0,
+  "B1 Binance Klines 2h",
+  0
+ ],
+ [
+  "B1 Binance Klines 2h",
+  0,
+  "B1 Binance Klines 2h status",
+  0
+ ],
+ [
+  "B1 Binance Klines 2h status",
+  0,
+  "B1 Binance Klines 2h retry",
+  0
+ ],
+ [
+  "B1 Binance Klines 2h retry",
+  0,
+  "B1 Binance Klines 2h wait",
+  0
+ ],
+ [
+  "B1 Binance Klines 2h retry",
+  1,
+  "B1 Binance Klines 2h OK",
+  0
+ ],
+ [
+  "B1 Binance Klines 2h wait",
+  0,
+  "B1 Binance Klines 2h",
+  0
+ ],
+ [
+  "B1 Binance Klines 2h OK",
+  0,
+  "B1 Binance Klines short",
+  0
+ ],
+ [
+  "B1 Binance Klines short",
+  0,
+  "B1 Binance Klines short status",
+  0
+ ],
+ [
+  "B1 Binance Klines short status",
+  0,
+  "B1 Binance Klines short retry",
+  0
+ ],
+ [
+  "B1 Binance Klines short retry",
+  0,
+  "B1 Binance Klines short wait",
+  0
+ ],
+ [
+  "B1 Binance Klines short retry",
+  1,
+  "B1 Binance Klines short OK",
+  0
+ ],
+ [
+  "B1 Binance Klines short wait",
+  0,
+  "B1 Binance Klines short",
+  0
+ ],
+ [
+  "B1 Binance Klines short OK",
+  0,
+  "B1 Binance Klines 1h",
+  0
+ ],
+ [
+  "B1 Binance Klines 1h",
+  0,
+  "B1 Binance Klines 1h status",
+  0
+ ],
+ [
+  "B1 Binance Klines 1h status",
+  0,
+  "B1 Binance Klines 1h retry",
+  0
+ ],
+ [
+  "B1 Binance Klines 1h retry",
+  0,
+  "B1 Binance Klines 1h wait",
+  0
+ ],
+ [
+  "B1 Binance Klines 1h retry",
+  1,
+  "B1 Binance Klines 1h OK",
+  0
+ ],
+ [
+  "B1 Binance Klines 1h wait",
+  0,
+  "B1 Binance Klines 1h",
+  0
+ ],
+ [
+  "B1 Binance Klines 1h OK",
+  0,
+  "B1 Binance Klines 15m",
+  0
+ ],
+ [
+  "B1 Binance Klines 15m",
+  0,
+  "B1 Binance Klines 15m status",
+  0
+ ],
+ [
+  "B1 Binance Klines 15m status",
+  0,
+  "B1 Binance Klines 15m retry",
+  0
+ ],
+ [
+  "B1 Binance Klines 15m retry",
+  0,
+  "B1 Binance Klines 15m wait",
+  0
+ ],
+ [
+  "B1 Binance Klines 15m retry",
+  1,
+  "B1 Binance Klines 15m OK",
+  0
+ ],
+ [
+  "B1 Binance Klines 15m wait",
+  0,
+  "B1 Binance Klines 15m",
+  0
+ ],
+ [
+  "B1 Binance Klines 15m OK",
+  0,
+  "B1 Binance Klines 1m",
+  0
+ ],
+ [
+  "B1 Binance Klines 1m",
+  0,
+  "B1 Binance Klines 1m status",
+  0
+ ],
+ [
+  "B1 Binance Klines 1m status",
+  0,
+  "B1 Binance Klines 1m retry",
+  0
+ ],
+ [
+  "B1 Binance Klines 1m retry",
+  0,
+  "B1 Binance Klines 1m wait",
+  0
+ ],
+ [
+  "B1 Binance Klines 1m retry",
+  1,
+  "B1 Binance Klines 1m OK",
+  0
+ ],
+ [
+  "B1 Binance Klines 1m wait",
+  0,
+  "B1 Binance Klines 1m",
+  0
+ ],
+ [
+  "B1 Binance Klines 1m OK",
+  0,
+  "B1 2H INDICATOR CALCULATOR",
+  0
+ ],
+ [
+  "B1 2H INDICATOR CALCULATOR",
+  0,
+  "ASSET TIER CALCULATOR",
+  0
+ ],
+ [
+  "ASSET TIER CALCULATOR",
+  0,
+  "ATR Volatility Analyzer2",
+  0
+ ],
+ [
+  "ATR Volatility Analyzer2",
+  0,
+  "ADX Market Condition Detector1",
+  0
+ ],
+ [
+  "ATR Volatility Analyzer2",
+  0,
+  "MOMENTUM SCORE CALCULATOR",
+  0
+ ],
+ [
+  "ATR Volatility Analyzer2",
+  0,
+  "Volatility Score Calculator1",
+  0
+ ],
+ [
+  "ATR Volatility Analyzer2",
+  0,
+  "TREND SCORE CALCULATOR",
+  0
+ ],
+ [
+  "ATR Volatility Analyzer2",
+  0,
+  "VOLUME SCORE CALCULATOR",
+  0
+ ],
+ [
+  "ADX Market Condition Detector1",
+  0,
+  "Adaptive Weights Calculator1",
+  0
+ ],
+ [
+  "Adaptive Weights Calculator1",
+  0,
+  "Merge",
+  0
+ ],
+ [
+  "Merge",
+  0,
+  "SCORE AGGREGATOR",
+  0
+ ],
+ [
+  "MOMENTUM SCORE CALCULATOR",
+  0,
+  "Merge",
+  1
+ ],
+ [
+  "Volatility Score Calculator1",
+  0,
+  "Merge",
+  2
+ ],
+ [
+  "TREND SCORE CALCULATOR",
+  0,
+  "Merge",
+  3
+ ],
+ [
+  "VOLUME SCORE CALCULATOR",
+  0,
+  "Price Action Score Calculator",
+  0
+ ],
+ [
+  "Price Action Score Calculator",
+  0,
+  "Merge",
+  4
+ ],
+ [
+  "SCORE AGGREGATOR",
+  0,
+  "VOLUME PENALTY APPLICATOR",
+  0
+ ],
+ [
+  "VOLUME PENALTY APPLICATOR",
+  0,
+  "TP-SL CALCULATOR",
+  0
+ ],
+ [
+  "TP-SL CALCULATOR",
+  0,
+  "RISK-REWARD FILTER",
+  0
+ ],
+ [
+  "RISK-REWARD FILTER",
+  0,
+  "RISK-REWARD SCORE OUTPUT",
+  0
+ ],
+ [
+  "RISK-REWARD SCORE OUTPUT",
+  0,
+  "Technical Level Identifier",
+  0
+ ],
+ [
+  "Technical Level Identifier",
+  0,
+  "Entry Zone Validator",
+  0
+ ],
+ [
+  "Entry Zone Validator",
+  0,
+  "HARD FILTERS ENFORCER",
+  0
+ ],
+ [
+  "HARD FILTERS ENFORCER",
+  0,
+  "SIGNAL RANKING & TOP 5 SELECTION",
+  0
+ ],
+ [
+  "SIGNAL RANKING & TOP 5 SELECTION",
+  0,
+  "SIGNAL LOGGER",
+  0
+ ]
+];
+// Names of the matching downstream source files.
+module.exports.sources = {
+  "ASSET TIER CALCULATOR": "row3/ASSET TIER CALCULATOR",
+  "ATR Volatility Analyzer2": "row3/ATR Volatility Analyzer2",
+  "ADX Market Condition Detector1": "row3/ADX Market Condition Detector1",
+  "Adaptive Weights Calculator1": "row3/Adaptive Weights Calculator1",
+  "Merge": "row3/Merge",
+  "MOMENTUM SCORE CALCULATOR": "row3/MOMENTUM SCORE CALCULATOR",
+  "Volatility Score Calculator1": "row3/Volatility Score Calculator1",
+  "TREND SCORE CALCULATOR": "row3/TREND SCORE CALCULATOR",
+  "VOLUME SCORE CALCULATOR": "row3/VOLUME SCORE CALCULATOR",
+  "Price Action Score Calculator": "row3/Price Action Score Calculator",
+  "SCORE AGGREGATOR": "row3/SCORE AGGREGATOR",
+  "VOLUME PENALTY APPLICATOR": "row3/VOLUME PENALTY APPLICATOR",
+  "TP-SL CALCULATOR": "row4/TP-SL CALCULATOR",
+  "RISK-REWARD FILTER": "row4/RISK-REWARD FILTER",
+  "RISK-REWARD SCORE OUTPUT": "row4/RISK-REWARD SCORE OUTPUT",
+  "Technical Level Identifier": "row4/TECHNICAL LEVEL IDENTIFIER",
+  "Entry Zone Validator": "row4/ENTRY ZONE VALIDATOR",
+  "HARD FILTERS ENFORCER": "row4/HARD FILTERS ENFORCER",
+  "SIGNAL RANKING & TOP 5 SELECTION": "row4/SIGNAL RANKING & TOP 5 SELECTION",
+  "SIGNAL LOGGER": "row4/SIGNAL LOGGER"
+};
+module.exports.types = {
+  "B1 Run Inputs": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance clock": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance clock status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance clock retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance clock wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance clock OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Cycle Context": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Fetch Symbols": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance Fetch Symbols status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Fetch Symbols retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance Fetch Symbols wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance Fetch Symbols OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Separation of Requests": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 HTTP POST TAAPI BULK": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 HTTP POST TAAPI BULK status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 HTTP POST TAAPI BULK retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 HTTP POST TAAPI BULK wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 HTTP POST TAAPI BULK OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 TAAPI RESPONSE PROCESSOR": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Valid indicators": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Valid BTCUSDT": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Rejected input": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 2h": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance Klines 2h status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 2h retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 2h wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 2h OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines short": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance Klines short status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines short retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines short wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines short OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1h": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance Klines 1h status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1h retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1h wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1h OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 15m": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance Klines 15m status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 15m retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 15m wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 15m OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1m": [
+    "n8n-nodes-base.httpRequest",
+    4.4,
+    "continueRegularOutput"
+  ],
+  "B1 Binance Klines 1m status": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1m retry": [
+    "n8n-nodes-base.if",
+    2.3,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1m wait": [
+    "n8n-nodes-base.wait",
+    1.1,
+    "stopWorkflow"
+  ],
+  "B1 Binance Klines 1m OK": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ],
+  "B1 2H INDICATOR CALCULATOR": [
+    "n8n-nodes-base.code",
+    2,
+    "stopWorkflow"
+  ]
+};
