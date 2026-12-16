@@ -1,0 +1,88 @@
+[
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B3 Select version",
+      "parameters": {
+        "jsCode": "const mode=$('B2 Mode').first().json;\nconst version=mode.batch==='PREVIEW'&&mode.scoring==='FIX'?'FIX':'CONTROL';\nconst selected=$input.all().filter(x=>x.json.strategy_version===version);\nreturn selected.length?selected:[{json:{b2_empty:true}}];"
+      },
+      "position": [
+        2880,
+        1328
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    }
+  },
+  {
+    "type": "setNodePosition",
+    "nodeName": "Price Action Score Calculator",
+    "position": [
+      2400,
+      1328
+    ]
+  },
+  {
+    "type": "removeConnection",
+    "source": "VOLUME SCORE CALCULATOR",
+    "target": "Price Action Score Calculator",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "removeConnection",
+    "source": "Price Action Score Calculator",
+    "target": "Merge",
+    "sourceIndex": 0,
+    "targetIndex": 4
+  },
+  {
+    "type": "removeConnection",
+    "source": "Merge",
+    "target": "SCORE AGGREGATOR",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "removeConnection",
+    "source": "SCORE AGGREGATOR",
+    "target": "B2 Score present",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "VOLUME SCORE CALCULATOR",
+    "target": "Merge",
+    "sourceIndex": 0,
+    "targetIndex": 4
+  },
+  {
+    "type": "addConnection",
+    "source": "Merge",
+    "target": "Price Action Score Calculator",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "Price Action Score Calculator",
+    "target": "SCORE AGGREGATOR",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "SCORE AGGREGATOR",
+    "target": "B3 Select version",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B3 Select version",
+    "target": "B2 Score present",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  }
+]
