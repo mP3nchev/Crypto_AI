@@ -31,4 +31,17 @@ end loop;
 assert (select count(*)=3 from issued);
 raise notice 'PASS OK, timeout, replay, SL/TP conflict, NO_SIGNALS, verification failure, immutable expiry';
 end $$;
+-- Evaluate each cycle independently even when multiple windows overlap.
+do $$
+declare c record; n int; at_time timestamptz; delta interval;
+begin
+ for c in select scan_cycle_id,available_at,count(*) as expected from crypto_b4.issued group by 1,2 loop
+   foreach delta in array array[interval '-1 microsecond',interval '0 seconds',interval '2 hours' - interval '1 microsecond',interval '2 hours'] loop
+     at_time:=c.available_at+delta;
+     select count(*) into n from crypto_b4.replay_at(at_time) r where r.scan_cycle_id=c.scan_cycle_id;
+     if n <> (case when delta >= interval '0 seconds' and delta < interval '2 hours' then c.expected else 0 end) then raise exception 'REPLAY_TIME'; end if;
+   end loop;
+ end loop;
+ if not found then raise exception 'No issued fixture to test'; end if;
+end $$;
 rollback;
