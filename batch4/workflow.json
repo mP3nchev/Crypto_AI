@@ -1,0 +1,720 @@
+[
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Context",
+    "parameters": {
+      "jsCode": "const now=$input.first().json.body?.serverTime,T=$('B2 Mode').first().json.T||Math.floor(now/7200000)*7200000;\nif(!Number.isSafeInteger(T)||T<=0||T%7200000||T>now)throw Error('BAD_CLOCK');\nreturn [{json:{T,scan_cycle_id:($('B2 Mode').first().json.batch==='B2'?'b2':'b4')+':USDM:2h:'+T,op:'start'}}]"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Active contracts",
+    "parameters": {
+      "jsCode": "const rsp=$input.first().json;if(rsp.statusCode!==200||!rsp.body||rsp.body.status==='CONFLICT')throw Error('REGISTRY '+rsp.statusCode+' '+(rsp.body?.message||rsp.body?.status||''));const out=rsp.body;\n\nconst {T,scan_cycle_id,selection}=out;\nconst pending=selection.filter(x=>x.is_active&&(!out.candidates||out.candidates[x.symbol]?.status==='PENDING'));\nreturn pending.length?pending.map(x=>({json:{...x,T,scan_cycle_id,market:'USDM',run_id:scan_cycle_id.split(':')[0],data_status:'VALID',cycle_timestamp:new Date(T).toISOString()}})):[{json:{T,scan_cycle_id,empty:true}}]"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Select 5",
+    "parameters": {
+      "jsCode": "function select(info,tickers,received_at){\n if(!info?.symbols?.length||!Array.isArray(tickers)||!tickers.length)return [];\n const meta=new Map(info.symbols.filter(s=>s.contractType==='PERPETUAL'&&s.status==='TRADING'&&s.quoteAsset==='USDT'&&!['USDCUSDT','USDEUSDT'].includes(s.symbol)).map(s=>[s.symbol,s]));\n const pool=new Map();\n for(const t of tickers){\n const m=meta.get(t.symbol),q=+t.quoteVolume;\n if(!m||!Number.isFinite(q)||q<=0||!Number.isSafeInteger(t.closeTime)||!t.symbol.match(/^[A-Z0-9]{1,16}USDT$/))continue;\n if(pool.has(t.symbol)){pool.set(t.symbol,null);continue}\n const f=type=>m.filters?.find(x=>x.filterType===type);\n pool.set(t.symbol,{symbol:t.symbol,tickSize:f('PRICE_FILTER')?.tickSize??null,stepSize:f('LOT_SIZE')?.stepSize??null,minQty:f('LOT_SIZE')?.minQty??null,minNotional:f('MIN_NOTIONAL')?.notional??null,quote_volume:q,closeTime:t.closeTime,onboard:m.onboardDate,received_at,is_active:true});\n }\n return [...pool.values()].filter(Boolean).sort((a,b)=>b.quote_volume-a.quote_volume||(a.symbol<b.symbol?-1:1)).slice(0,5).map((s,i)=>({...s,rank_position:i+1}))\n}\nconst {T,scan_cycle_id}=$('B2 Context').first().json;\nconst received_at=Date.now();\nlet selection=select($('B2 Exchange Info').first().json.body,$input.first().json.body,received_at);\nreturn [{json:{op:'select',T,scan_cycle_id,selection}}]"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Validate candles",
+    "parameters": {
+      "jsCode": "function structure(rows){\n const lows=[],highs=[];\n for(let i=2;i<rows.length-2;i++){\n  const other=[rows[i-2],rows[i-1],rows[i+1],rows[i+2]];\n  if(other.every(a=>+a[3]>+rows[i][3]))lows.push(+rows[i][3]);\n  if(other.every(a=>+a[2]<+rows[i][2]))highs.push(+rows[i][2])\n }\n return {lows,highs}\n}\nconst SPEC = {\n  '1h': {\n    rsi:      [['rsi_1h', 'value']],\n    macd:     [['macd_value_1h', 'valueMACD'], ['macd_signal_1h', 'valueMACDSignal'], ['macd_histogram_1h', 'valueMACDHist']],\n    vwap:     [['vwap_1h', 'value']],\n    obv:      [['obv_1h', 'value']],\n    atr:      [['atr_1h', 'value']],\n    bbw:      [['bbw_1h', 'value']],\n    ema20:    [['ema_20_1h', 'value']],\n    ema50:    [['ema_50_1h', 'value']],\n    stochrsi: [['stochrsi_k_1h', 'valueFastK'], ['stochrsi_d_1h', 'valueFastD']],\n  },\n  '15m': {\n    willr:    [['willr_15m', 'value']],\n    rsi:      [['rsi_15m', 'value']],\n  },\n};\nconst widths={'2h':7200000,'1h':3600000,'15m':900000,'1m':60000};\nfunction check(ok,msg){ if(!ok) throw Error(msg); }\nfunction cycle(run_id,T,serverTime,started_at){\n check(/^[A-Za-z0-9_-]{1,24}$/.test(run_id)&&Number.isSafeInteger(T)&&T>0&&T%widths['2h']===0&&Number.isSafeInteger(serverTime)&&T<=serverTime,'BAD_BOUNDARY');\n return {run_id,T,started_at,cycle_timestamp:new Date(T).toISOString(),scan_cycle_id:run_id+':USDM:2h:'+T};\n}\nfunction build(ctx,limit=2){\n const {symbol}=ctx;\n check(/^[A-Z0-9]+USDT$/.test(symbol)&&ctx.symbol_id&&ctx.scan_cycle_id&&!ctx.exclude_from_taapi&&ctx.data_status==='VALID','INVALID_INPUT');\n const common={rsi:{period:14},willr:{period:14},macd:{fastPeriod:12,slowPeriod:26,signalPeriod:9},\n  vwap:{anchorPeriod:'session'},atr:{period:14},bbw:{period:20},ema20:{period:20},ema50:{period:50},\n  stochrsi:{rsiPeriod:14,stochasticPeriod:14,kPeriod:5,dPeriod:3}};\n const constructs=Object.keys(SPEC).map(timeframe=>({id:symbol+'_'+timeframe,exchange:'binancefutures',symbol,timeframe,\n  indicators:Object.keys(SPEC[timeframe]).map(id=>({id,indicator:id.startsWith('ema')?'ema':id,...common[id],backtrack:1+Math.floor(((ctx.now||ctx.T)-ctx.T)/widths[timeframe])}))}));\n return limit===1?constructs.map(c=>({constructs:[c]})):[{constructs}];\n}\nfunction decode(ctx,envelopes){\n const expected=build(ctx)[0].constructs, fields={}, warnings=[];\n for(const {statusCode,body} of envelopes){\n  check(statusCode===200&&body&&typeof body==='object'&&!body.error,'HTTP_'+statusCode);\n  for(const id of Object.keys(body))check(expected.some(c=>c.id===id),'UNKNOWN_ID');\n }\n for(const {id,timeframe} of expected){\n  try{\n   const group=envelopes.flatMap(e=>e.body[id]?[e.body[id]]:[]);\n   check(group.length>0,'MISSING_'+id);\n   const out={};\n   for(const g of group)for(const [key,pairs] of Object.entries(SPEC[timeframe])){\n    const d=g[key],arr=v=>Array.isArray(v)?v:[v];\n    check(d&&!d._error&&!d.error&&(!d.errors||Array.isArray(d.errors)&&!d.errors.length),'MISSING_'+key);\n    const ts=arr(d.timestamp).map(t=>{check(Number.isSafeInteger(t)&&t>0,'TIMESTAMP');return t<1e11?t*1000:t});\n    const i=ts.indexOf(ctx.T-widths[timeframe]);\n    check(i>=0&&new Set(ts).size===ts.length,'STALE_'+key);\n    for(const [field,k] of pairs){\n     const vs=arr(d[k]),v=vs[i];\n     check(vs.length===ts.length&&Number.isFinite(v),'VALUE_'+field);\n     check(!(field in out)||v===out[field],'CONFLICT_'+field);\n     out[field]=v;\n    }\n   }\n   Object.assign(fields,out);\n  }catch(e){if(timeframe!=='15m')throw e;warnings.push(e.message)}\n }\n return {fields,warnings};\n}\nfunction series(body,T,tf,count,onboard){\n const w=widths[tf],unique=new Map();\n check(w&&Array.isArray(body)&&Number.isSafeInteger(T)&&T%w===0,'BAD_SERIES');\n for(const k of body){\n  check(Array.isArray(k)&&k.length>=8&&Number.isSafeInteger(k[0])&&k[0]%w===0,'GRID');\n  if(k[0]>=T)continue;\n  check(k[6]===k[0]+w-1&&k.slice(1,8).every(v=> (typeof v==='number'||typeof v==='string'&&v.trim())&&Number.isFinite(+v)),'BAD_NUMBER');\n  const [t,o,h,l,c,v,,q]=k.map(Number);\n  check(l>0&&l<=Math.min(o,c)&&h>=Math.max(o,c)&&v>=0&&q>=0,'BAD_OHLCV');\n  if(unique.has(t))check(JSON.stringify(unique.get(t))===JSON.stringify(k),'CONFLICT_CANDLE');\n  unique.set(t,k);\n }\n const rows=[...unique.values()].sort((a,b)=>a[0]-b[0]).slice(-count);\n if(tf==='2h'&&count===1000)check(rows.length>=200,'INSUFFICIENT_HISTORY');\n check(rows.length===count||(tf==='2h'&&count===1000&&Number.isSafeInteger(onboard)&&rows[0][0]===Math.floor(onboard/w)*w),'SHORT_PAGE');\n rows.forEach((k,i)=>check(k[0]===T-(rows.length-i)*w,'GAP'));\n return rows;\n}\nfunction enrich(ctx,data,raw,compute){\n const {T,symbol}=ctx;\n const rows=series(raw['2h'],T,'2h',1000,raw.onboard);\n const short=series(raw.short,T,'2h',20);\n check(short.every((k,i)=>k.slice(0,8).every((v,j)=>+v===+rows[rows.length-20+i][j])),'CANDLE_MISMATCH');\n const h=series(raw['1h'],T,'1h',12),m=series(raw['1m'],T,'1m',1)[0],k=rows.at(-1);\n const q=raw['15m']?.length?series(raw['15m'],T,'15m',1)[0]:k;\n check([h.at(-1),q].every(a=>+a[4]===+k[4])&&Math.abs(+m[4]- +k[4])<=Number(ctx.tickSize)*(1+1e-8),'CLOSE_MISMATCH');\n check(raw.ticker.symbol===symbol&&Number.isFinite(+raw.ticker.quoteVolume)&&+raw.ticker.quoteVolume>0,'TICKER');\n const {fields}=compute(rows,T);\n check(Object.keys(fields).length===12&&Object.values(fields).every(Number.isFinite),'INVALID_2H');\n const median=a=>{const s=a.map(x=>+x[5]).sort((a,b)=>a-b);return (s[s.length/2-1]+s[s.length/2])/2};\n check(median(h)>0,'MEDIAN');\n return {...ctx,...data.fields,...fields,warnings:data.warnings,history:{start:rows[0][0],end:k[6],count:rows.length},\n  rank_position:ctx.rank_position,cs_volume:+raw.ticker.quoteVolume,open_price:+k[1],high_price:+k[2],low_price:+k[3],close_price:+k[4],\n  latest_1m_price:+m[4],volume:+k[5],candle_volume:+h.at(-1)[5],median_volume_1h:median(h),median_volume_2h:median(short),\n  sma_20:short.reduce((s,x)=>s+Number(x[4]),0)/20};\n}\nfunction retry(status,attempt,header,now,deadline){\n if(attempt>=2||!(status===0||status===429||status>=500&&status<600))return null;\n const after=Number.isFinite(+header)?+header*1000:Date.parse(header)-now;\n const ms=Math.max(2000*2**attempt,after||0);\n return now+ms<=deadline?ms:null;\n}\nconst lastOf = (a) => a[a.length - 1];\n\nfunction sma(values, n) {                      // returns array aligned to input (NaN before n-1)\n  const out = new Array(values.length).fill(NaN);\n  let sum = 0;\n  for (let i = 0; i < values.length; i++) {\n    sum += values[i];\n    if (i >= n) sum -= values[i - n];\n    if (i >= n - 1) out[i] = sum / n;\n  }\n  return out;\n}\n\nfunction ema(values, n, startAt = 0) {        // TA-Lib: seed = SMA of the first n values from startAt\n  const out = new Array(values.length).fill(NaN);\n  if (values.length - startAt < n) return out;\n  const k = 2 / (n + 1);\n  let sum = 0;\n  for (let i = startAt; i < startAt + n; i++) sum += values[i];\n  let prev = sum / n;\n  out[startAt + n - 1] = prev;\n  for (let i = startAt + n; i < values.length; i++) {\n    prev = (values[i] - prev) * k + prev;\n    out[i] = prev;\n  }\n  return out;\n}\n\nfunction rsi(close, n = 14) {                  // Wilder smoothing, first average = simple mean\n  const out = new Array(close.length).fill(NaN);\n  if (close.length <= n) return out;\n  let gain = 0, loss = 0;\n  for (let i = 1; i <= n; i++) {\n    const d = close[i] - close[i - 1];\n    if (d > 0) gain += d; else loss -= d;\n  }\n  gain /= n; loss /= n;\n  // same operation order as TA-Lib (100 * (gain / (gain + loss))): identical rounding matters for StochRSI plateaus\n  const calc = () => (gain + loss === 0 ? 50 : 100 * (gain / (gain + loss)));\n  out[n] = calc();\n  for (let i = n + 1; i < close.length; i++) {\n    const d = close[i] - close[i - 1];\n    gain = (gain * (n - 1) + (d > 0 ? d : 0)) / n;\n    loss = (loss * (n - 1) + (d < 0 ? -d : 0)) / n;\n    out[i] = calc();\n  }\n  return out;\n}\n\nfunction macd(close, fast = 12, slow = 26, signal = 9) {\n  const f = ema(close, fast, slow - fast), s = ema(close, slow);\n  const line = close.map((_, i) => (Number.isNaN(f[i]) || Number.isNaN(s[i]) ? NaN : f[i] - s[i]));\n  const first = line.findIndex((x) => !Number.isNaN(x));\n  const sig = first < 0 ? line.map(() => NaN) : ema(line, signal, first);\n  const hist = line.map((x, i) => (Number.isNaN(x) || Number.isNaN(sig[i]) ? NaN : x - sig[i]));\n  return { line, signal: sig, hist };\n}\n\nfunction adx(high, low, close, n = 14) {       // Wilder: smoothed TR / +DM / -DM, DX, ADX\n  const out = new Array(close.length).fill(NaN);\n  if (close.length < 2 * n) return out;\n  let tr = 0, pdm = 0, mdm = 0;\n  const parts = (i) => {\n    const up = high[i] - high[i - 1], dn = low[i - 1] - low[i];\n    return [\n      Math.max(high[i] - low[i], Math.abs(high[i] - close[i - 1]), Math.abs(low[i] - close[i - 1])),\n      up > dn && up > 0 ? up : 0,\n      dn > up && dn > 0 ? dn : 0,\n    ];\n  };\n  // TA-Lib: the first n-1 values are plain sums; the n-th value already enters through the Wilder step\n  for (let i = 1; i <= n - 1; i++) { const [t, p, m] = parts(i); tr += t; pdm += p; mdm += m; }\n  {\n    const [t, p, m] = parts(n);\n    tr = tr - tr / n + t; pdm = pdm - pdm / n + p; mdm = mdm - mdm / n + m;\n  }\n  const dx = () => {\n    const pdi = tr === 0 ? 0 : (100 * pdm) / tr, mdi = tr === 0 ? 0 : (100 * mdm) / tr;\n    return pdi + mdi === 0 ? 0 : (100 * Math.abs(pdi - mdi)) / (pdi + mdi);\n  };\n  let dxSum = dx(), cnt = 1, adxVal = NaN;\n  for (let i = n + 1; i < close.length; i++) {\n    const [t, p, m] = parts(i);\n    tr = tr - tr / n + t; pdm = pdm - pdm / n + p; mdm = mdm - mdm / n + m;\n    const d = dx();\n    if (cnt < n) { dxSum += d; cnt++; if (cnt === n) { adxVal = dxSum / n; out[i] = adxVal; } }\n    else { adxVal = (adxVal * (n - 1) + d) / n; out[i] = adxVal; }\n  }\n  return out;\n}\n\nfunction stochRsi(close, n = 14, fastK = 3, fastD = 3) {   // TA-Lib STOCHRSI: STOCHF over the RSI series\n  const r = rsi(close, n);\n  const k = new Array(close.length).fill(NaN);\n  for (let i = 0; i < close.length; i++) {\n    if (i - fastK + 1 < 0) continue;\n    let hh = -Infinity, ll = Infinity, ok = true;\n    for (let j = i - fastK + 1; j <= i; j++) { if (Number.isNaN(r[j])) { ok = false; break; } hh = Math.max(hh, r[j]); ll = Math.min(ll, r[j]); }\n    if (!ok) continue;\n    // RSI on a plateau (price unchanged) is constant: a range below 1e-9 is float noise, not a real range\n    const diff = (hh - ll) / 100;                       // TA-Lib STOCHF arithmetic\n    k[i] = hh - ll > 1e-9 ? (r[i] - ll) / diff : 0;\n  }\n  const d = new Array(close.length).fill(NaN);\n  for (let i = 0; i < close.length; i++) {\n    if (i - fastD + 1 < 0) continue;\n    let s = 0, ok = true;\n    for (let j = i - fastD + 1; j <= i; j++) { if (Number.isNaN(k[j])) { ok = false; break; } s += k[j]; }\n    if (ok) d[i] = s / fastD;\n  }\n  return { k, d };\n}\n\nfunction willr(high, low, close, n = 14) {\n  const out = new Array(close.length).fill(NaN);\n  for (let i = n - 1; i < close.length; i++) {\n    let hh = -Infinity, ll = Infinity;\n    for (let j = i - n + 1; j <= i; j++) { hh = Math.max(hh, high[j]); ll = Math.min(ll, low[j]); }\n    out[i] = hh === ll ? 0 : (-100 * (hh - close[i])) / (hh - ll);\n  }\n  return out;\n}\n\nfunction mfi(high, low, close, volume, n = 14) {\n  const out = new Array(close.length).fill(NaN);\n  const tp = close.map((c, i) => (high[i] + low[i] + c) / 3);\n  const pos = new Array(close.length).fill(0), neg = new Array(close.length).fill(0);\n  for (let i = 1; i < close.length; i++) {\n    const flow = tp[i] * volume[i], dlt = tp[i] - tp[i - 1];\n    // TA-Lib treats |change| < 1e-8 as \"no change\" (its TA_IS_ZERO): float noise must not count as up/down\n    if (dlt >= 1e-8) pos[i] = flow; else if (dlt <= -1e-8) neg[i] = flow;\n  }\n  for (let i = n; i < close.length; i++) {\n    let p = 0, q = 0;\n    for (let j = i - n + 1; j <= i; j++) { p += pos[j]; q += neg[j]; }\n    out[i] = p + q === 0 ? 0 : (100 * p) / (p + q);\n  }\n  return out;\n}\n\n// Compute the 12 output fields from Binance klines (closed candles only).\nfunction compute2h(klines, nowMs) {\n  const rows = klines.filter((k) => Array.isArray(k) && k.length >= 7 && Number(k[6]) < nowMs);   // drop the forming candle\n  const high = rows.map((k) => Number(k[2])), low = rows.map((k) => Number(k[3]));\n  const close = rows.map((k) => Number(k[4])), volume = rows.map((k) => Number(k[5]));\n  const out = {};\n  const put = (field, series) => { const v = lastOf(series); if (series.length && Number.isFinite(v)) out[field] = v; };\n  if (rows.length === 0) return { fields: out, candles: 0 };\n\n  put('rsi_2h', rsi(close, 14));\n  const m = macd(close);\n  if (rows.length >= 34) put('macd_value_2h', m.line); put('macd_signal_2h', m.signal); put('macd_histogram_2h', m.hist);\n  put('adx_2h', adx(high, low, close, 14));\n  put('ema_200_2h', ema(close, 200)); put('ema_20_2h', ema(close, 20)); put('ema_50_2h', ema(close, 50));\n  const sr = stochRsi(close, 14, 3, 3);\n  if (rows.length >= 19) put('stochrsi_k_2h', sr.k); put('stochrsi_d_2h', sr.d);\n  put('willr_2h', willr(high, low, close, 14));\n  put('mfi_2h', mfi(high, low, close, volume, 14));\n  return { fields: out, candles: rows.length, lastCloseTime: Number(rows[rows.length - 1][6]) };\n}\n\n\n\nfunction group(ctx,responses){\n const {T,scan_cycle_id,symbol}=ctx;\n const raw={onboard:ctx.onboard,ticker:{symbol,quoteVolume:ctx.quote_volume}};\n const warnings=[];\n for(const [name,tf,count] of [['2h','2h',1000],['short','2h',20],['1h','1h',12],['15m','15m',1],['1m','1m',1]]){\n const slots=responses.filter(x=>x.symbol===symbol&&x.scan_cycle_id===scan_cycle_id&&x.T===T&&x.interval===tf&&x.limit===count);\n if(tf==='15m'&&(!slots.length||slots[0].statusCode!==200||!slots[0].body?.length)){warnings.push('MISSING_15m');continue}\n check(slots.length>0&&slots.every(s=>s.statusCode===200&&JSON.stringify(s.body)===JSON.stringify(slots[0].body)),'MISSING_OR_CONFLICT_'+name);\n raw[name]=series(slots[0].body,T,tf,count,ctx.onboard);\n }\n const row=enrich(ctx,{fields:{},warnings},raw,compute2h);\n row.structure=structure(raw[\"2h\"].slice(-20));return {row,series:raw['2h'].map(k=>k.slice(0,8)),short:Object.fromEntries(['short','1h','1m','15m'].filter(k=>raw[k]).map(k=>[k==='short'?'2h':k,raw[k].map(a=>a.slice(0,8))]))};\n}\nconst batch=$('B2 Loop').all(1,$runIndex).map(x=>x.json),responses=$input.all().map(x=>x.json);\nconst rejects=[],ok=[],requests=[];\nfor(const ctx of batch){\n try{\n const input=group(ctx,responses);\n const constructs=build({...ctx,now:Date.now()})[0].constructs;\n ok.push({...input,constructs});requests.push({symbol:ctx.symbol,constructs,attempt:0});\n }catch(e){rejects.push({symbol:ctx.symbol,status:'INVALID_DATA',stage:'candles',reason:e.message,checks:null,exclude_from_taapi:true})}\n}\nreturn [{json:{ok,rejects,constructs:requests.length?requests:null,count:batch.length}}]"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B3 Select version",
+    "parameters": {
+      "jsCode": "const mode=$('B2 Mode').first().json;\nconst version=mode.batch==='B4'||(mode.batch==='PREVIEW'&&mode.scoring==='FIX')?'FIX':'CONTROL';\nconst selected=$input.all().filter(x=>x.json.strategy_version===version);\nreturn selected.length?selected:[{json:{b2_empty:true}}];"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "TP-SL CALCULATOR",
+    "parameters": {
+      "jsCode": "function grid(v,tick,dir=0){\n const units=v/tick,nearest=Math.round(units);\n if(!Number.isSafeInteger(nearest))throw Error('UNSAFE_PRICE');\n const i=dir===0||Math.abs(units-nearest)<1e-8?nearest:dir>0?Math.ceil(units):Math.floor(units);\n return Number((i*tick).toPrecision(15))\n}\nfunction targets(score,tier=1){\n return score>=70?['STRONG_TREND',[1.5,2,[0,2.5,3.5,4.5][tier]],[40,40,20]]:\n score>=50?['MODERATE_TREND',[1.3,2,3],[50,35,15]]:['WEAK_RANGING',[1.2,1.5,2.5],[50,35,15]]\n}\nfunction levels(x){\n const E=x.latest_1m_price,C=x.close_price,A=x.atr_1h,t=Number(x.tickSize);\n const s=x.signal_direction==='LONG'?1:x.signal_direction==='SHORT'?-1:0;\n const fail=reason=>({...x,tpsl_calculated:false,reason,entry_calculated:false,is_valid_entry:false});\n if(!s)return fail('NEUTRAL');\n if(x.tier!==1||![E,C,A,t,Number(x.stepSize)].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(x.trend_score))return fail('MISSING_MARKET_INPUT');\n if(Math.abs(E-C)/C>0.03||Math.abs(E-C)>t*(1+1e-8))return fail('PRICE_CONFLICT');\n if(Math.abs(grid(E,t)-E)>t*1e-7)return fail('ENTRY_OFF_GRID');\n const risk=Math.max(1.5*A,.005*E),[tp_strategy,k,w]=targets(x.trend_score);\n const stop=grid(E-s*risk,t,-s),tp=k.map(m=>grid(E+s*risk*m,t,-s));\n if(Math.min(stop,...tp)<=0||s*(E-stop)<=0||tp.some((a,i)=>s*(a-(i?tp[i-1]:E))<=0))return fail('GRID_COLLISION');\n return {...x,entry_price:E,stop_loss:stop,sl_distance_pct:100*Math.abs(stop-E)/E,\n take_profit_1:tp[0],take_profit_2:tp[1],take_profit_3:tp[2],tp1_allocation:w[0],tp2_allocation:w[1],tp3_allocation:w[2],\n tpsl_calculated:true,tp_strategy,risk:Math.abs(stop-E),side:s,targets:tp,allocations:w}\n}\nconst rows=$('B2 Read cycle').isExecuted?$('B2 Read cycle').first().json.body.rows:[];\nreturn $input.all().map(({json:x})=>{\n const row=rows.find(a=>a.scan_cycle_id===x.scan_cycle_id&&a.symbol===x.symbol);\n const v={...x,latest_1m_price:row?.latest_1m_price,close_price:row?.close_price,atr_1h:row?.atr_1h,stepSize:row?.stepSize,tickSize:row?.tickSize,structure:row?.structure,T:row?.T,input_hash:row?.input_hash,data_status:row?.data_status};\n try{return {json:levels(v)}}catch(e){return {json:{...v,reason:e.message,tpsl_calculated:false}}}\n});"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "RISK-REWARD FILTER",
+    "parameters": {
+      "jsCode": "'use strict';\nconst policy={version:'B4.1',fee:0.00055,slippage:0.0005,funding:'separate',timeframe:'2h',maxAge:30000,maxHalfSpread:0.0005};\nfunction rr(E,SL,s,prices,weights,tier=1){\n const f=policy.fee,l=policy.slippage,R=Math.abs(E-SL),G=prices.reduce((sum,z,i)=>sum+s*(z-E)*weights[i]/100,0)/R;\n const d=R/E,a=1-s*f,X=E*(1+s*l),Z=SL*(1-s*l);\n const win=prices.reduce((sum,z,i)=>sum+weights[i]/100*(s*(z-X)-f*(z+X)),0);\n const loss=s*(X-Z)+f*(X+Z);\n const fee_adjusted_rr=(a*G*d-2*f)/(a*d+2*f),estimated_net_rr=win/loss,minimum=[null,1.5,2,2.5][tier];\n return {gross_rr:G,fee_adjusted_rr,estimated_net_rr,minimum_rr:minimum,rr_filter_passed:tier===1&&Number.isFinite(estimated_net_rr)&&estimated_net_rr>=minimum,rr_bonus:0,rr_bonus_applied_to_total:0}\n}\nfunction risk(x){return x.tpsl_calculated?{...x,...rr(x.entry_price,x.stop_loss,x.side,x.targets,x.allocations,x.tier)}:x}\nreturn $input.all().map(x=>({json:risk(x.json)}));"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "RISK-REWARD SCORE OUTPUT",
+    "parameters": {
+      "jsCode": "return $input.all().map(({json:x})=>({json:{...x,total_score_pre_rr_bonus:x.total_score,rr_bonus_applied_to_total:0}}));"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "Technical Level Identifier",
+    "parameters": {
+      "jsCode": "function grid(v,tick,dir=0){\n const units=v/tick,nearest=Math.round(units);\n if(!Number.isSafeInteger(nearest))throw Error('UNSAFE_PRICE');\n const i=dir===0||Math.abs(units-nearest)<1e-8?nearest:dir>0?Math.ceil(units):Math.floor(units);\n return Number((i*tick).toPrecision(15))\n}\nfunction zone(x){\n if(!x.tpsl_calculated)return x;\n const E=x.entry_price,s=x.side,t=+x.tickSize,h=Math.min(.25*x.atr_1h,.015*E);\n const lo=grid(E-h,t,1),hi=grid(E+h,t,-1);\n const sup=Math.max(...(x.structure?.lows||[]).filter(a=>a<E)),res=Math.min(...(x.structure?.highs||[]).filter(a=>a>E));\n const wall=s>0?res:sup,base=s>0?sup:res;\n return {...x,entry_calculated:true,entry_min:lo,entry_max:hi,zone_width:2*h/E,\n nearest_support:Number.isFinite(sup)?sup:null,nearest_resistance:Number.isFinite(res)?res:null,\n stop_structure_valid:Number.isFinite(base)?s*(base-x.stop_loss)>0:null,\n target_obstruction:Number.isFinite(wall)?s*(x.take_profit_1-wall)>=0:null,\n is_valid_entry:lo<=E&&hi>=E&&2*h/E<=.015+1e-14&&(s>0?x.stop_loss<lo&&x.targets.every(v=>v>hi):x.stop_loss>hi&&x.targets.every(v=>v<lo))}\n}\nreturn $input.all().map(x=>({json:zone(x.json)}));"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "Entry Zone Validator",
+    "parameters": {
+      "jsCode": "return $input.all().map(({json:x})=>({json:{...x,entry_quality:x.is_valid_entry?'VALID':'INVALID',entry_review:x.stop_structure_valid===false||x.target_obstruction===true}}));"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "HARD FILTERS ENFORCER",
+    "parameters": {
+      "jsCode": "function filters(x){\n const a=x.adx_2h,floor=a>=25?70:a>=20?65:a>=15?60:55;\n const checks={data:x.data_status==='VALID'&&Number.isFinite(a)&&a>0&&x.tier===1&&Number.isInteger(x.rank_position)&&x.rank_position>=1&&x.rank_position<=5,\n direction:['LONG','SHORT'].includes(x.signal_direction),levels:x.tpsl_calculated===true,entry_validation:x.tpsl_calculated?x.entry_calculated===true&&x.is_valid_entry===true:null,\n volume_ratio:Number.isFinite(x.volume_ratio)&&x.volume_ratio>=.5,net_rr:x.tpsl_calculated?x.rr_filter_passed===true:null,\n score_floor:Number.isFinite(x.total_score)&&x.total_score>=floor};\n const reasons=Object.keys(checks).filter(k=>checks[k]===false);\n return {...x,floor,checks:Object.fromEntries(Object.entries(checks).map(([k,passed])=>[k,passed===null?null:{passed}])),reasons,eligible:!reasons.length}\n}\nreturn $input.all().map(x=>({json:filters(x.json)}));"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "SIGNAL RANKING & TOP 5 SELECTION",
+    "parameters": {
+      "jsCode": "'use strict';\nconst policy={version:'B4.1',fee:0.00055,slippage:0.0005,funding:'separate',timeframe:'2h',maxAge:30000,maxHalfSpread:0.0005};\nfunction market(x,bars,book,now){\n const s=x.side,ask=+book?.askPrice,bid=+book?.bidPrice,age=now-book?.time;\n const half_spread=(ask-bid)/(ask+bid),qty=+(s>0?book?.askQty:book?.bidQty);\n const review=book?.symbol!==x.symbol||![ask,bid,+book?.askQty,+book?.bidQty,+book?.time].every(v=>Number.isFinite(v)&&v>0)||ask<bid||age>policy.maxAge||age<0||half_spread>policy.maxHalfSpread||x.quantity>qty;\n const top={bidPrice:book?.bidPrice??null,askPrice:book?.askPrice??null,bidQty:book?.bidQty??null,askQty:book?.askQty??null,time:book?.time??null,half_spread:Number.isFinite(half_spread)?half_spread:null,review,quantity_covered:x.quantity&&qty>0?x.quantity<=qty:null};\n let stale=null;\n if(x.eligible){\n const start=x.T,valid=Array.isArray(bars)&&bars.length>0&&bars.every((k,i)=>Array.isArray(k)&&k[0]===start+60000*i&&k[0]<=now&&+k[3]>0&&Number.isFinite(+k[2])&&+k[2]>=+k[3])&&bars.at(-1)[0]+60000>now;\n if(!valid)stale='MISSING_FRESHNESS';\n else{\n const high=Math.max(...bars.map(k=>+k[2]),...(top.time>=start&&top.time<=now&&!review?[bid]:[]));\n const low=Math.min(...bars.map(k=>+k[3]),...(top.time>=start&&top.time<=now&&!review?[ask]:[]));\n if(s>0?low<=x.stop_loss:high>=x.stop_loss)stale='SL_ALREADY_REACHED';\n else if(s>0?high>=x.take_profit_1:low<=x.take_profit_1)stale='TP1_ALREADY_REACHED'\n }}\n const checks={...x.checks,freshness:x.eligible?{passed:!stale,reason:stale}:null};\n return {...x,eligible:x.eligible&&!stale,checks,book:top,invalid:stale==='MISSING_FRESHNESS'||!x.checks.data.passed||['MISSING_MARKET_INPUT','PRICE_CONFLICT','ENTRY_OFF_GRID'].includes(x.reason),reasons:[...x.reasons,...(stale?[stale]:[])],\n quality:{direction:x.signal_direction,strength:{trend:x.trend_score,momentum:x.momentum_score},entry:checks.entry_validation?.passed??null,risk:x.estimated_net_rr??null,data:checks.data.passed&&stale!=='MISSING_FRESHNESS',cost_review:review}}\n}\nfunction rank(rows){\n const pass=rows.filter(x=>x.eligible&&!x.invalid).sort((a,b)=>b.total_score-a.total_score||a.rank_position-b.rank_position||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0)).slice(0,5);\n return rows.map(x=>{const i=pass.indexOf(x);return {...x,final_rank:i<0?null:i+1,status:x.invalid?'INVALID_DATA':!x.eligible?'REJECTED':i<0?'NOT_SELECTED':'SELECTED'}})\n}\nconst now=Date.now();\nconst inputs=$input.all().map(({json:x},i)=>{\n const ctx=$('HARD FILTERS ENFORCER').itemMatching(i).json;\n const b=$('B4 Freshness').itemMatching(i).json;\n return market(ctx,b.statusCode===200?b.body:null,x.statusCode===200?x.body:null,now)\n});\nreturn rank(inputs).map(json=>({json}));"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "SIGNAL LOGGER",
+    "parameters": {
+      "jsCode": "'use strict';\nconst policy={version:'B4.1',fee:0.00055,slippage:0.0005,funding:'separate',timeframe:'2h',maxAge:30000,maxHalfSpread:0.0005};\nfunction payload(x){\n if(x.status!=='SELECTED'||!x.eligible||!x.final_rank)throw Error('NOT_SELECTED');\n const keys='scan_cycle_id symbol tier signal_direction final_rank entry_price stop_loss entry_min entry_max tp1_allocation tp2_allocation tp3_allocation sl_distance_pct total_score cycle_timestamp market_condition fee_adjusted_rr atr_percentage_1h tp_strategy signal_strength confidence_level gross_rr estimated_net_rr strategy_version config_version config_hash'.split(' ');\n const pick=list=>Object.fromEntries(list.map(k=>[k,x[k]??null]));\n return {...pick(keys),run_id:'b4',exchange:'binancefutures',market:'USDM',timeframe:'2h',tp1:x.take_profit_1,tp2:x.take_profit_2,tp3:x.take_profit_3,\n suggested_leverage:null,entry_quality:x.is_valid_entry?'VALID':'INVALID',\n score_snapshot:{momentum:x.momentum_score,trend:x.trend_score,volatility:x.volatility_score,volume:x.volume_score,price_action:x.price_action_score,total:x.total_score,pre_rr_bonus:x.total_score,rr_bonus:0,weights:x.applied_weights,\n direction:x.signal_direction,regime:x.market_condition,rank:x.final_rank,quality:x.quality,book:x.book,costs:policy,config:x.score_config,source_hash:x.input_hash,\n ...pick('rank_position tickSize stepSize adx_2h atr_1h ema_20_2h ema_50_2h ema_200_2h rsi_2h rsi_1h macd_histogram_2h volume_ratio bbw_1h mfi_2h vwap_1h nearest_support nearest_resistance stop_structure_valid target_obstruction'.split(' '))}}\n}\nconst rows=$input.all().map(x=>x.json);\nreturn [{json:{_signal_logger_payload:rows.filter(x=>x.status==='SELECTED').sort((a,b)=>a.final_rank-b.final_rank).map(payload)}}];"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Decisions",
+    "parameters": {
+      "jsCode": "function issue(x){\n const positive=['adx_2h','close_price','open_price','high_price','low_price','latest_1m_price','ema_20_1h','ema_20_2h','ema_50_2h','ema_200_2h','vwap_1h','atr_1h','median_volume_1h','cs_volume'];\n const numeric=['rsi_2h','rsi_1h','stochrsi_k_1h','willr_2h','mfi_2h','obv_1h','macd_value_2h','macd_signal_2h','macd_histogram_2h','macd_histogram_1h','candle_volume','bbw_1h'];\n const bad=positive.find(k=>!Number.isFinite(x[k])||x[k]<=0)||numeric.find(k=>!Number.isFinite(x[k]));\n if(bad)return 'INVALID_'+bad;\n if(!x.input_hash)return 'INVALID_INPUT_HASH';\n if(!x.symbol||!x.scan_cycle_id||x.data_status!=='VALID'||x.tier!==1||!Number.isInteger(x.rank_position)||x.rank_position<1||x.rank_position>5)return 'INVALID_IDENTITY';\n if(!Number.isInteger(x.history?.count)||x.history.count<200)return 'INSUFFICIENT_HISTORY';\n if(['rsi_1h','rsi_2h','stochrsi_k_1h','mfi_2h','adx_2h'].some(k=>x[k]<0||x[k]>100)||x.willr_2h>0||x.willr_2h< -100||x.bbw_1h<0||x.candle_volume<0||x.high_price<Math.max(x.open_price,x.close_price)||x.low_price>Math.min(x.open_price,x.close_price))return 'RANGE';\n if(x.bbw_verified===false)return 'BBW_MISMATCH';\n return null\n}\nconst {T,scan_cycle_id,metrics}=$('B2 Done').first().json;\nconst rows=$('B2 Read cycle').first().json.body.rows;\nconst out=name=>$(name).isExecuted?$(name).all().map(a=>a.json):[];\nconst ranked=out('SIGNAL RANKING & TOP 5 SELECTION'),signals=out('SIGNAL LOGGER')[0]?._signal_logger_payload||[];\nconst decisions=rows.map(row=>{\n const {symbol}=row;const x=ranked.find(a=>a.symbol===symbol&&a.scan_cycle_id===scan_cycle_id);\n const reason=issue(row);\n if(!x){\n const early=!reason&&row.candle_volume/row.median_volume_1h<.3;\n return {symbol,status:early?'REJECTED':'INVALID_DATA',stage:early?'volume':'score_input',reason:early?'VOLUME_RATIO_BELOW_0.3':reason||'INCOMPLETE_SCORE',checks:null}\n }\n return {symbol,status:x.status,stage:x.status==='SELECTED'?'ranking':'hard_filters',reason:x.reason||x.reasons,checks:x.checks,\n ...Object.fromEntries('total_score signal_direction entry_price stop_loss take_profit_1 take_profit_2 take_profit_3 momentum_score trend_score volume_score price_action_score volatility_score gross_rr fee_adjusted_rr estimated_net_rr nearest_support nearest_resistance stop_structure_valid target_obstruction quality book market_condition tp_strategy final_rank strategy_version config_version config_hash'.split(' ').map(k=>[k,x[k]??null]))}\n});\nreturn [{json:{op:'confirm',T,scan_cycle_id,metrics:{...metrics,requests:metrics.requests+2*ranked.length},decisions,signals}}];"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Finish preview",
+    "parameters": {
+      "jsCode": "const x=$input.first().json;const invalid=$('B2 Read cycle').first().json.body.invalid||[];\nconst candidates=[...invalid,...x.decisions];\nconst complete=candidates.length===$('B2 Store selection preview').first().json.body.selection.length&&new Set(candidates.map(a=>a.symbol)).size===candidates.length&&candidates.filter(c=>c.status==='SELECTED').length===x.signals.length;\nconst status=!complete?'FAILED':candidates.length<5||candidates.some(c=>c.status==='INVALID_DATA')?'PARTIAL':x.signals.length?'PREVIEW':'NO_SIGNALS';\nreturn [{json:{statusCode:200,body:{...x,preview:true,status,candidates,confirmed:0}}}];"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Report",
+    "parameters": {
+      "jsCode": "const rsp=$input.first().json;if(rsp.statusCode!==200||!rsp.body||rsp.body.status==='CONFLICT')throw Error('REGISTRY '+rsp.statusCode+' '+(rsp.body?.message||rsp.body?.status||''));const out=rsp.body;\nconst all=$('SCORE AGGREGATOR').isExecuted?$('SCORE AGGREGATOR').all().map(a=>a.json).filter(x=>x.symbol):[];\nconst active=$('B3 Select version').isExecuted?$('B3 Select version').all()[0]?.json.strategy_version:null;\nconst audit=all.map(x=>({symbol:x.symbol,cycle:x.scan_cycle_id,strategy:x.strategy_version,config_version:x.config_version,config_hash:x.config_hash,score:x.exact_score,side:x.signal_direction,regime:x.market_condition,floor:x.score_floor,weights:x.applied_weights,components:[x.momentum_score,x.trend_score,x.volatility_score,x.volume_score,x.price_action_score],...x.diagnostic}));\nconst decisions=Object.values(out.candidates||{});\nconst dist={before:{},after:{}};\nconst configs=Object.fromEntries(all.map(x=>[x.strategy_version,x.score_config]));\nfor(const x of audit.filter(x=>x.strategy===active)){\n const a=x.atr_status||'UNKNOWN';dist.before[a]=(dist.before[a]||0)+1;\n const c=decisions.find(c=>c.symbol===x.symbol);\n if(c?.checks?.entry_validation?.passed===true)dist.after[a]=(dist.after[a]||0)+1;\n}\nconst missing=decisions.filter(c=>c.stage==='score'||c.stage==='score_input').map(c=>c.symbol);\nconst counts=Object.fromEntries(['INVALID_DATA','REJECTED','NOT_SELECTED','SELECTED'].map(k=>[k,decisions.filter(x=>x.status===k).length]));\nconst confirmed=out.metrics?.confirmed||0;\nif(!out.preview&&out.status!=='FAILED'&&out.run_id==='b4'&&(Object.values(counts).reduce((a,b)=>a+b,0)!==out.expected_symbols||counts.SELECTED!==confirmed))throw Error('REGISTRY_MISMATCH');\nreturn [{json:{...out,counts,confirmed,active_strategy:active,comparison:audit,configs,atr_distribution:dist,scoring_errors:missing}}];"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Register live",
+    "parameters": {
+      "conditions": {
+        "options": {
+          "caseSensitive": true,
+          "leftValue": "",
+          "typeValidation": "strict",
+          "version": 2
+        },
+        "conditions": [
+          {
+            "id": "status",
+            "leftValue": "={{ (['B2','B4'].includes($('B2 Mode').first().json.batch)) ? \"Y\" : \"N\" }}",
+            "rightValue": "Y",
+            "operator": {
+              "type": "string",
+              "operation": "equals"
+            }
+          }
+        ],
+        "combinator": "and"
+      },
+      "options": {}
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Store selection live",
+    "parameters": {
+      "conditions": {
+        "options": {
+          "caseSensitive": true,
+          "leftValue": "",
+          "typeValidation": "strict",
+          "version": 2
+        },
+        "conditions": [
+          {
+            "id": "status",
+            "leftValue": "={{ (['B2','B4'].includes($('B2 Mode').first().json.batch)) ? \"Y\" : \"N\" }}",
+            "rightValue": "Y",
+            "operator": {
+              "type": "string",
+              "operation": "equals"
+            }
+          }
+        ],
+        "combinator": "and"
+      },
+      "options": {}
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Store batch live",
+    "parameters": {
+      "conditions": {
+        "options": {
+          "caseSensitive": true,
+          "leftValue": "",
+          "typeValidation": "strict",
+          "version": 2
+        },
+        "conditions": [
+          {
+            "id": "status",
+            "leftValue": "={{ (['B2','B4'].includes($('B2 Mode').first().json.batch)) ? \"Y\" : \"N\" }}",
+            "rightValue": "Y",
+            "operator": {
+              "type": "string",
+              "operation": "equals"
+            }
+          }
+        ],
+        "combinator": "and"
+      },
+      "options": {}
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Fetch cycle live",
+    "parameters": {
+      "conditions": {
+        "options": {
+          "caseSensitive": true,
+          "leftValue": "",
+          "typeValidation": "strict",
+          "version": 2
+        },
+        "conditions": [
+          {
+            "id": "status",
+            "leftValue": "={{ (['B2','B4'].includes($('B2 Mode').first().json.batch)) ? \"Y\" : \"N\" }}",
+            "rightValue": "Y",
+            "operator": {
+              "type": "string",
+              "operation": "equals"
+            }
+          }
+        ],
+        "combinator": "and"
+      },
+      "options": {}
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B2 Finish live",
+    "parameters": {
+      "conditions": {
+        "options": {
+          "caseSensitive": true,
+          "leftValue": "",
+          "typeValidation": "strict",
+          "version": 2
+        },
+        "conditions": [
+          {
+            "id": "status",
+            "leftValue": "={{ (['B2','B4'].includes($('B2 Mode').first().json.batch)) ? \"Y\" : \"N\" }}",
+            "rightValue": "Y",
+            "operator": {
+              "type": "string",
+              "operation": "equals"
+            }
+          }
+        ],
+        "combinator": "and"
+      },
+      "options": {}
+    },
+    "replace": true
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Freshness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "={{ 'https://fapi.binance.com/fapi/v1/klines?interval=1m&limit=150&symbol='+$json.symbol+'&startTime='+$json.T }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "position": [
+        980,
+        2520
+      ]
+    }
+  },
+  {
+    "type": "setNodeSettings",
+    "nodeName": "B4 Freshness",
+    "settings": {
+      "onError": "continueRegularOutput"
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Book",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "={{ 'https://fapi.binance.com/fapi/v1/ticker/bookTicker?symbol='+$('HARD FILTERS ENFORCER').item.json.symbol }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "position": [
+        1220,
+        2520
+      ]
+    }
+  },
+  {
+    "type": "setNodeSettings",
+    "nodeName": "B4 Book",
+    "settings": {
+      "onError": "continueRegularOutput"
+    }
+  },
+  {
+    "type": "removeConnection",
+    "source": "HARD FILTERS ENFORCER",
+    "target": "SIGNAL RANKING & TOP 5 SELECTION",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "HARD FILTERS ENFORCER",
+    "target": "B4 Freshness",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Freshness",
+    "target": "B4 Book",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Book",
+    "target": "SIGNAL RANKING & TOP 5 SELECTION",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Store signals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:$json}) }}"
+      },
+      "position": [
+        9750,
+        5950
+      ]
+    }
+  },
+  {
+    "type": "setNodeSettings",
+    "nodeName": "B4 Store signals",
+    "settings": {
+      "onError": "continueRegularOutput"
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Verify GET",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b4_receipts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "cycle_key",
+              "value": "={{ $('B2 Context').first().json.scan_cycle_id }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "position": [
+        10000,
+        5950
+      ]
+    }
+  },
+  {
+    "type": "setNodeSettings",
+    "nodeName": "B4 Verify GET",
+    "settings": {
+      "onError": "continueRegularOutput"
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Compare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const expected=$('B4 Packet').first().json;\nconst response=$input.first().json,stored=response.body?.signals;\nfunction canonical(x){return JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v)}\nfunction equal(a,b){return Array.isArray(b)&&b.length===a.length&&a.every(x=>b.some(y=>canonical(y)===canonical(x)))}\nconst verified=response.statusCode===200&&equal(expected.signals,stored);\nreturn [{json:{...expected,op:verified?'confirm':'fail',verified}}]"
+      },
+      "position": [
+        10250,
+        5950
+      ]
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Packet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const x=$input.first().json;return [{json:{...x,op:x.signals?.length?'stage':'confirm'}}];"
+      },
+      "position": [
+        9200,
+        5750
+      ]
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Has signals",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "status",
+              "leftValue": "={{ ($('B2 Mode').first().json.batch==='B4'&&$json.signals.length>0) ? \"Y\" : \"N\" }}",
+              "rightValue": "Y",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        9460,
+        5750
+      ]
+    }
+  },
+  {
+    "type": "removeConnection",
+    "source": "B2 Decisions",
+    "target": "B2 Finish live",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B2 Decisions",
+    "target": "B4 Packet",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Packet",
+    "target": "B4 Has signals",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Has signals",
+    "target": "B4 Store signals",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Store signals",
+    "target": "B4 Verify GET",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Verify GET",
+    "target": "B4 Compare",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Compare",
+    "target": "B2 Finish live",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Has signals",
+    "target": "B2 Finish live",
+    "sourceIndex": 1,
+    "targetIndex": 0
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Completed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "status",
+              "leftValue": "={{ ($json.closed===true||($('B2 Mode').first().json.batch==='B2'&&$json.status!=='RUNNING')) ? \"Y\" : \"N\" }}",
+              "rightValue": "Y",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1330,
+        4850
+      ]
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Pending",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "status",
+              "leftValue": "={{ (!!$json.resume) ? \"Y\" : \"N\" }}",
+              "rightValue": "Y",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1640,
+        4830
+      ]
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Saved result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const c=$input.first().json;return [{json:{statusCode:200,body:c.report||c.body}}]"
+      },
+      "position": [
+        2100,
+        4500
+      ]
+    }
+  },
+  {
+    "type": "addNode",
+    "node": {
+      "name": "B4 Resume",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "return [{json:$input.first().json.resume}]"
+      },
+      "position": [
+        2150,
+        4750
+      ]
+    }
+  },
+  {
+    "type": "removeConnection",
+    "source": "B2 Check registration",
+    "target": "B2 New selection",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B2 Check registration",
+    "target": "B4 Completed",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Completed",
+    "target": "B4 Saved result",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Saved result",
+    "target": "B2 Report",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Completed",
+    "target": "B4 Pending",
+    "sourceIndex": 1,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Pending",
+    "target": "B2 New selection",
+    "sourceIndex": 1,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Pending",
+    "target": "B4 Resume",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  },
+  {
+    "type": "addConnection",
+    "source": "B4 Resume",
+    "target": "B4 Packet",
+    "sourceIndex": 0,
+    "targetIndex": 0
+  }
+]
