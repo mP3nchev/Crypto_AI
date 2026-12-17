@@ -1,0 +1,69 @@
+{
+  "scanner": [
+    {
+      "type": "updateNodeParameters",
+      "name": "B2 Select 5",
+      "parameters": {
+        "jsCode": "function select(info,tickers,received_at){\n if(!info?.symbols?.length||!Array.isArray(tickers)||!tickers.length)return [];\n const meta=new Map(info.symbols.filter(s=>['BTCUSDT','ETHUSDT','SOLUSDT'].includes(s.symbol)&&s.contractType==='PERPETUAL'&&s.status==='TRADING'&&s.quoteAsset==='USDT'&&!['USDCUSDT','USDEUSDT'].includes(s.symbol)).map(s=>[s.symbol,s]));\n const pool=new Map();\n for(const t of tickers){\n const m=meta.get(t.symbol),q=+t.quoteVolume;\n if(!m||!Number.isFinite(q)||q<=0||!Number.isSafeInteger(t.closeTime)||!t.symbol.match(/^[A-Z0-9]{1,16}USDT$/))continue;\n if(pool.has(t.symbol)){pool.set(t.symbol,null);continue}\n const f=type=>m.filters?.find(x=>x.filterType===type);\n pool.set(t.symbol,{symbol:t.symbol,tickSize:f('PRICE_FILTER')?.tickSize??null,stepSize:f('LOT_SIZE')?.stepSize??null,minQty:f('LOT_SIZE')?.minQty??null,minNotional:f('MIN_NOTIONAL')?.notional??null,quote_volume:q,closeTime:t.closeTime,onboard:m.onboardDate,received_at,is_active:true});\n }\n return [...pool.values()].filter(Boolean).sort((a,b)=>b.quote_volume-a.quote_volume||(a.symbol<b.symbol?-1:1)).slice(0,5).map((s,i)=>({...s,rank_position:i+1}))\n}\nconst {T,scan_cycle_id}=$('B2 Context').first().json;\nconst received_at=Date.now();\nlet selection=select($('B2 Exchange Info').first().json.body,$input.first().json.body,received_at);\nif(selection.length!==3)throw Error('TECH3_INCOMPLETE');return [{json:{op:'select',T,scan_cycle_id,selection}}]"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B2 Batch summary",
+      "parameters": {
+        "jsCode": "const SPEC = {\n  '1h': {\n    rsi:      [['rsi_1h', 'value']],\n    macd:     [['macd_value_1h', 'valueMACD'], ['macd_signal_1h', 'valueMACDSignal'], ['macd_histogram_1h', 'valueMACDHist']],\n    vwap:     [['vwap_1h', 'value']],\n    obv:      [['obv_1h', 'value']],\n    atr:      [['atr_1h', 'value']],\n    bbw:      [['bbw_1h', 'value']],\n    ema20:    [['ema_20_1h', 'value']],\n    ema50:    [['ema_50_1h', 'value']],\n    stochrsi: [['stochrsi_k_1h', 'valueFastK'], ['stochrsi_d_1h', 'valueFastD']],\n  },\n  '15m': {\n    willr:    [['willr_15m', 'value']],\n    rsi:      [['rsi_15m', 'value']],\n  },\n};\nconst widths={'2h':7200000,'1h':3600000,'15m':900000,'1m':60000};\nfunction check(ok,msg){ if(!ok) throw Error(msg); }\nfunction cycle(run_id,T,serverTime,started_at){\n check(/^[A-Za-z0-9_-]{1,24}$/.test(run_id)&&Number.isSafeInteger(T)&&T>0&&T%widths['2h']===0&&Number.isSafeInteger(serverTime)&&T<=serverTime,'BAD_BOUNDARY');\n return {run_id,T,started_at,cycle_timestamp:new Date(T).toISOString(),scan_cycle_id:run_id+':USDM:2h:'+T};\n}\nfunction build(ctx,limit=2){\n const {symbol}=ctx;\n check(/^[A-Z0-9]+USDT$/.test(symbol)&&ctx.symbol_id&&ctx.scan_cycle_id&&!ctx.exclude_from_taapi&&ctx.data_status==='VALID','INVALID_INPUT');\n const common={rsi:{period:14},willr:{period:14},macd:{fastPeriod:12,slowPeriod:26,signalPeriod:9},\n  vwap:{anchorPeriod:'session'},atr:{period:14},bbw:{period:20},ema20:{period:20},ema50:{period:50},\n  stochrsi:{rsiPeriod:14,stochasticPeriod:14,kPeriod:5,dPeriod:3}};\n const constructs=Object.keys(SPEC).map(timeframe=>({id:symbol+'_'+timeframe,exchange:'binancefutures',symbol,timeframe,\n  indicators:Object.keys(SPEC[timeframe]).map(id=>({id,indicator:id.startsWith('ema')?'ema':id,...common[id],backtrack:1+Math.floor(((ctx.now||ctx.T)-ctx.T)/widths[timeframe])}))}));\n return limit===1?constructs.map(c=>({constructs:[c]})):[{constructs}];\n}\nfunction decode(ctx,envelopes){\n const expected=build(ctx)[0].constructs, fields={}, warnings=[];\n for(const {statusCode,body} of envelopes){\n  check(statusCode===200&&body&&typeof body==='object'&&!body.error,'HTTP_'+statusCode);\n  for(const id of Object.keys(body))check(expected.some(c=>c.id===id),'UNKNOWN_ID');\n }\n for(const {id,timeframe} of expected){\n  try{\n   const group=envelopes.flatMap(e=>e.body[id]?[e.body[id]]:[]);\n   check(group.length>0,'MISSING_'+id);\n   const out={};\n   for(const g of group)for(const [key,pairs] of Object.entries(SPEC[timeframe])){\n    const d=g[key],arr=v=>Array.isArray(v)?v:[v];\n    check(d&&!d._error&&!d.error&&(!d.errors||Array.isArray(d.errors)&&!d.errors.length),'MISSING_'+key);\n    const ts=arr(d.timestamp).map(t=>{check(Number.isSafeInteger(t)&&t>0,'TIMESTAMP');return t<1e11?t*1000:t});\n    const i=ts.indexOf(ctx.T-widths[timeframe]);\n    check(i>=0&&new Set(ts).size===ts.length,'STALE_'+key);\n    for(const [field,k] of pairs){\n     const vs=arr(d[k]),v=vs[i];\n     check(vs.length===ts.length&&Number.isFinite(v),'VALUE_'+field);\n     check(!(field in out)||v===out[field],'CONFLICT_'+field);\n     out[field]=v;\n    }\n   }\n   Object.assign(fields,out);\n  }catch(e){if(timeframe!=='15m')throw e;warnings.push(e.message)}\n }\n return {fields,warnings};\n}\n\nconst {ok,rejects,count}=$('B2 Validate candles').all(0,$runIndex)[0].json;\nconst completed=$input.first().json.completed||[],items=[...rejects];\nconst {T,scan_cycle_id}=$('B2 Context').first().json;\nfor(const input of ok){\n const {symbol}=input.row;\n try{\n const e=completed.filter(a=>a.symbol===symbol);check(e.length===1,'ENVELOPE');\n const data=decode(input.row,e);\n Object.assign(input.row,data.fields);\n const bands=e[0].body[symbol+'_1h']?.bbw;\n const idx=bands?.timestamp?.findIndex?.(t=>t===T-3600000||t===(T-3600000)/1000);\n const parts=['upperBand','middleBand','lowerBand'].map(k=>bands?.[k]?.[idx]);\n if(parts.every(Number.isFinite)){\n  const [u,m,l]=parts; input.row.bbw_reference=100*(u-l)/m;\n  input.row.bbw_verified=m>0&&u>=m&&m>=l&&Math.abs(input.row.bbw_reference-data.fields.bbw_1h)<=.000051+.016/m;\n  check(input.row.bbw_verified,'BBW_MISMATCH');\n }\n input.row.warnings.push(...data.warnings);\n const mandatory=Object.values(SPEC['1h']).flat().map(x=>x[0]);\n check(mandatory.every(k=>Number.isFinite(input.row[k])),'INDICATORS');\n input.indicators=e[0].body;\n input.received_at=Date.now();\n check(input.row.closeTime<=input.received_at,'FUTURE_TICKER');\n items.push({symbol,input})\n }catch(e){items.push({symbol,status:'INVALID_DATA',stage:'TAAPI',reason:e.message,checks:null,exclude_from_taapi:true})}\n}\ncheck(items.length===count,'BATCH_COUNT');\nconst retries=completed.reduce((s,x)=>s+x.attempt,0);\nreturn [{json:{op:'batch',batch_no:$runIndex,T,scan_cycle_id,items,requests:5*count+completed.length+retries,retries}}]"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B2 Decisions",
+      "parameters": {
+        "jsCode": "function issue(x){\n const positive=['adx_2h','close_price','open_price','high_price','low_price','latest_1m_price','ema_20_1h','ema_20_2h','ema_50_2h','ema_200_2h','vwap_1h','atr_1h','median_volume_1h','cs_volume'];\n const numeric=['rsi_2h','rsi_1h','stochrsi_k_1h','willr_2h','mfi_2h','obv_1h','macd_value_2h','macd_signal_2h','macd_histogram_2h','macd_histogram_1h','candle_volume','bbw_1h'];\n const bad=positive.find(k=>!Number.isFinite(x[k])||x[k]<=0)||numeric.find(k=>!Number.isFinite(x[k]));\n if(bad)return 'INVALID_'+bad;\n if(!x.input_hash)return 'INVALID_INPUT_HASH';\n if(!x.symbol||!x.scan_cycle_id||x.data_status!=='VALID'||x.tier!==1||!Number.isInteger(x.rank_position)||x.rank_position<1||x.rank_position>5)return 'INVALID_IDENTITY';\n if(!Number.isInteger(x.history?.count)||x.history.count<200)return 'INSUFFICIENT_HISTORY';\n if(['rsi_1h','rsi_2h','stochrsi_k_1h','mfi_2h','adx_2h'].some(k=>x[k]<0||x[k]>100)||x.willr_2h>0||x.willr_2h< -100||x.bbw_1h<0||x.candle_volume<0||x.high_price<Math.max(x.open_price,x.close_price)||x.low_price>Math.min(x.open_price,x.close_price))return 'RANGE';\n if(x.bbw_verified===false)return 'BBW_MISMATCH';\n return null\n}\nconst {T,scan_cycle_id,metrics}=$('B2 Done').first().json;\nconst rows=$('B2 Read cycle').first().json.body.rows;\nconst out=name=>$(name).isExecuted?$(name).all().map(a=>a.json):[];\nconst ranked=out('SIGNAL RANKING & TOP 5 SELECTION'),signals=out('SIGNAL LOGGER')[0]?._signal_logger_payload||[];\nconst decisions=rows.map(row=>{\n const {symbol}=row;const x=ranked.find(a=>a.symbol===symbol&&a.scan_cycle_id===scan_cycle_id);\n const reason=issue(row);\n if(!x){\n const early=!reason&&row.candle_volume/row.median_volume_1h<.3;\n return {symbol,status:early?'REJECTED':'INVALID_DATA',stage:early?'volume':'score_input',reason:early?'VOLUME_RATIO_BELOW_0.3':reason||'INCOMPLETE_SCORE',checks:null}\n }\n return {symbol,status:x.status,stage:x.status==='SELECTED'?'ranking':'hard_filters',reason:x.reason||x.reasons,checks:x.checks,\n ...Object.fromEntries('total_score signal_direction entry_price stop_loss take_profit_1 take_profit_2 take_profit_3 momentum_score trend_score volume_score price_action_score volatility_score gross_rr fee_adjusted_rr estimated_net_rr nearest_support nearest_resistance stop_structure_valid target_obstruction quality book market_condition tp_strategy final_rank strategy_version config_version config_hash'.split(' ').map(k=>[k,x[k]??null]))}\n});\nreturn [{json:{op:'confirm',market_calls:2*ranked.length,T,scan_cycle_id,metrics:{...metrics,profile:\"TECH3\",requests:metrics.requests+2*ranked.length},decisions,signals}}];"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B2 Finish preview",
+      "parameters": {
+        "jsCode": "const x=$input.first().json;const invalid=$('B2 Read cycle').first().json.body.invalid||[];\nconst candidates=[...invalid,...x.decisions];\nconst complete=candidates.length===$('B2 Store selection preview').first().json.body.selection.length&&new Set(candidates.map(a=>a.symbol)).size===candidates.length&&candidates.filter(c=>c.status==='SELECTED').length===x.signals.length;\nconst status=!complete?'FAILED':candidates.length!==3||candidates.some(c=>c.status==='INVALID_DATA')?'PARTIAL':x.signals.length?'PREVIEW':'NO_SIGNALS';\nreturn [{json:{statusCode:200,body:{...x,preview:true,status,candidates,confirmed:0}}}];"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B8 scanner evidence",
+      "parameters": {
+        "jsCode": "const scheduled=$('B7 Scan UTC').isExecuted;\nreturn $input.all().map(({json:r})=>{\n const archived=r.paper_check==='ARCHIVED'||r.skip===true||r.status==='ARCHIVED';\n const phase=archived?'ARCHIVE':scheduled&&!r.preview&&!r.probe?'TECHNICAL':'PROBE';\n const blocked=['FAILED','DATA_GAP','PARTIAL','PAUSED','AMBIGUOUS','REPLAY_REQUIRED'].includes(r.status);\n return {json:{...r,b8:{release:'B9.1',profile:'TECH3',component:'scanner',phase,scheduled,blocked,assessment:'NOT_VALIDATED',eligible_for_oos:false,eligible_for_forward:false,\n  reference:'MACD_2H_SIGN',simulation_only:true,cycle:r.scan_cycle_id??null,run:r.run_id??null,cursor:r.cursor??null,\n  requests:r.metrics?.requests??null,retries:r.metrics?.retries??null,elapsed_ms:r.metrics?.duration_ms??null,\n  rejected:r.counts?.REJECTED??null,invalid:r.counts?.INVALID_DATA??null}}};\n});"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B2 Mode",
+      "parameters": {
+        "jsCode": "if($('B7 Scan UTC').isExecuted && Date.now()>=Date.parse('2027-01-16T16:00:00Z'))return [];\nconst scheduled=$('B7 Scan UTC').isExecuted;\nconst clock=scheduled?Date.parse($input.first().json.timestamp):0;\nif(scheduled&&!Number.isSafeInteger(clock))throw Error('BAD_SCHEDULE');\nreturn [{json:{batch:scheduled?'B4':'PREVIEW',T:scheduled?Math.floor(clock/7200000)*7200000:0,scoring:'FIX',scheduled}}];"
+      }
+    }
+  ],
+  "monitor": [
+    {
+      "type": "updateNodeParameters",
+      "name": "B5 Mode",
+      "parameters": {
+        "jsCode": "if($('B5 HH05 UTC').isExecuted && Date.now()>=Date.parse('2027-01-20T16:00:00Z'))return [];\nconst scheduled=$('B5 HH05 UTC').isExecuted;\nconst stamp=scheduled?Date.parse($input.first().json.timestamp):null;\nif(scheduled&&!Number.isSafeInteger(stamp))throw Error('BAD_CLOCK');\nreturn [{json:{op:'paper_get_monitor_targets',probe:false,b7_schedule:scheduled,slot_ms:scheduled?Math.floor(stamp/3600000)*3600000+300000:null}}];"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B5 Plan",
+      "parameters": {
+        "jsCode": "const r=$input.first().json;\nif(r.statusCode===200&&r.body?.skip===true&&r.body.status==='DUPLICATE_SLOT'&&r.body.job)return [];\nif(r.statusCode!==200||!r.body?.job||!Array.isArray(r.body.targets))throw Error('TARGETS '+r.statusCode);\nreturn [{json:r.body}]"
+      }
+    },
+    {
+      "type": "updateNodeParameters",
+      "name": "B8 monitor evidence",
+      "parameters": {
+        "jsCode": "const scheduled=$('B5 HH05 UTC').isExecuted;\nreturn $input.all().map(({json:r})=>{\n const archived=r.paper_check==='ARCHIVED'||r.skip===true||r.status==='ARCHIVED';\n const phase=archived?'ARCHIVE':scheduled&&!r.preview&&!r.probe?'TECHNICAL':'PROBE';\n const blocked=['FAILED','DATA_GAP','PARTIAL','PAUSED','AMBIGUOUS','REPLAY_REQUIRED'].includes(r.status);\n return {json:{...r,b8:{release:'B9.1',profile:'TECH3',component:'monitor',phase,scheduled,blocked,assessment:'NOT_VALIDATED',eligible_for_oos:false,eligible_for_forward:false,\n  reference:'MACD_2H_SIGN',simulation_only:true,cycle:r.scan_cycle_id??null,run:r.run_id??null,cursor:r.cursor??null,\n  requests:r.metrics?.requests??null,retries:r.metrics?.retries??null,elapsed_ms:r.metrics?.duration_ms??null,\n  rejected:r.counts?.REJECTED??null,invalid:r.counts?.INVALID_DATA??null}}};\n});"
+      }
+    }
+  ]
+}
