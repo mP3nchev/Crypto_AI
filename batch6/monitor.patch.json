@@ -1,0 +1,26 @@
+[
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B5 Requests",
+    "parameters": {
+      "jsCode": "const {job,targets}=$input.first().json;return targets.map((t,seq)=>{const path={agg:'aggTrades',funding:'fundingRate',trade:'klines',mark:'markPriceKlines'}[t.kind];if(!path||!/^[A-Z0-9]{1,16}USDT$/.test(t.symbol))throw Error('CONTRACT');return {json:{...t,job,seq,url:'https://fapi.binance.com/fapi/v1/'+path+'?symbol='+t.symbol+(['agg','funding'].includes(t.kind)?'':'&interval=1m')+'&startTime='+t.lo+'&endTime='+(t.hi-1)+'&limit=1000'}}})"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "PAPER CANDLE NORMALIZER",
+    "parameters": {
+      "jsCode": "const page=$('B5 Pages').first(1,$runIndex).json;\nconst response=$input.first().json;\nconst out={op:'paper_ingest_candles',job:page.job,seq:page.seq,rows:[]};\ntry{\n if(response.statusCode!==200||!Array.isArray(response.body))throw Error('HTTP');\n const seen=new Map();\n for(const row of response.body){\n  if(page.kind==='agg'){\n   if(![row.T,row.a,row.f,row.l].every(Number.isSafeInteger)||row.T<page.lo||row.T>=page.hi||row.l<row.f||![+row.p,+row.q].every(v=>Number.isFinite(v)&&v>0))throw Error('AGG_DATA');\n   if(seen.has(row.a))throw Error('DUPLICATE_AGG');\n   seen.set(row.a,[row.T,row.p,row.q,row.a,row.f,row.l]);\n   continue;\n  }\n  const fund=page.kind==='funding';\n  const t=fund?row.fundingTime:row[0];\n  if(!Number.isSafeInteger(t)||t<page.lo||t>=page.hi)throw Error('TIME');\n  const data=fund?[t,row.fundingRate,row.markPrice]:[t,...row.slice(1,5),row[5],row[7]];\n  if(data.length!==(fund?3:7)||data.slice(1).some(x=>!['number','string'].includes(typeof x)||String(x).trim()===''||!Number.isFinite(+x)))throw Error('NUMBER');\n  if(fund){\n   if(row.symbol!==page.symbol||+row.markPrice<=0)throw Error('FUNDING');\n  }else{\n   const [,o,h,l,c,v,q]=data.map(Number);\n   if(t%60000||row[6]!==t+59999||l<=0||l>Math.min(o,c)||h<Math.max(o,c)||v<0||q<0)throw Error('CANDLE');\n  }\n  if(seen.has(t)&&JSON.stringify(seen.get(t))!==JSON.stringify(data))throw Error('CONFLICT');\n  seen.set(t,data);\n }\n out.rows=[...seen.values()].sort((a,b)=>a[0]-b[0]||(page.kind==='agg'?a[3]-b[3]:0));\n}catch(e){out.problem=e.message}\nreturn [{json:out}];"
+    },
+    "replace": true
+  },
+  {
+    "type": "updateNodeParameters",
+    "nodeName": "B5 Report",
+    "parameters": {
+      "jsCode": "const r=$input.first().json;if(r.statusCode!==200||!r.body?.status)throw Error('EVALUATE '+r.statusCode);const result=r.body;\nconst waiting=result.status==='AMBIGUOUS'&&result.reason==='NEED_TRADES';\nreturn [{json:{...result,simulation:true,engine:'B6.1',next_check:waiting?'AGGREGATE_TRADES':result.status==='DATA_GAP'?'RETRY_FROM_CURSOR':null}}]"
+    },
+    "replace": true
+  }
+]
