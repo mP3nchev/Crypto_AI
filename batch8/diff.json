@@ -1,0 +1,22 @@
+{
+  "scanner": {
+    "before": 192,
+    "after": 193,
+    "added": [
+      "B8 scanner evidence"
+    ],
+    "changed": [],
+    "active": false,
+    "timezone": "UTC"
+  },
+  "monitor": {
+    "before": 15,
+    "after": 16,
+    "added": [
+      "B8 monitor evidence"
+    ],
+    "changed": [],
+    "active": false,
+    "timezone": "UTC"
+  }
+}

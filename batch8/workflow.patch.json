@@ -1,0 +1,50 @@
+{
+  "scanner": [
+    {
+      "type": "addNode",
+      "node": {
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "name": "B8 scanner evidence",
+        "position": [
+          10880,
+          5200
+        ],
+        "parameters": {
+          "jsCode": "const scheduled=$('B7 Scan UTC').isExecuted;\nreturn $input.all().map(({json:r})=>{\n const archived=r.paper_check==='ARCHIVED'||r.skip===true||r.status==='ARCHIVED';\n const phase=archived?'ARCHIVE':scheduled&&!r.preview&&!r.probe?'TECHNICAL':'PROBE';\n const blocked=['FAILED','DATA_GAP','PARTIAL','PAUSED','AMBIGUOUS','REPLAY_REQUIRED'].includes(r.status);\n return {json:{...r,b8:{release:'B8.1',component:'scanner',phase,scheduled,blocked,assessment:'NOT_VALIDATED',eligible_for_oos:false,eligible_for_forward:false,\n  reference:'MACD_2H_SIGN',simulation_only:true,cycle:r.scan_cycle_id??null,run:r.run_id??null,cursor:r.cursor??null,\n  requests:r.metrics?.requests??null,retries:r.metrics?.retries??null,elapsed_ms:r.metrics?.duration_ms??null,\n  rejected:r.counts?.REJECTED??null,invalid:r.counts?.INVALID_DATA??null}}};\n});"
+        }
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "B2 Report",
+      "target": "B8 scanner evidence",
+      "sourceIndex": 0,
+      "targetIndex": 0
+    }
+  ],
+  "monitor": [
+    {
+      "type": "addNode",
+      "node": {
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "name": "B8 monitor evidence",
+        "position": [
+          2340,
+          -160
+        ],
+        "parameters": {
+          "jsCode": "const scheduled=$('B5 HH05 UTC').isExecuted;\nreturn $input.all().map(({json:r})=>{\n const archived=r.paper_check==='ARCHIVED'||r.skip===true||r.status==='ARCHIVED';\n const phase=archived?'ARCHIVE':scheduled&&!r.preview&&!r.probe?'TECHNICAL':'PROBE';\n const blocked=['FAILED','DATA_GAP','PARTIAL','PAUSED','AMBIGUOUS','REPLAY_REQUIRED'].includes(r.status);\n return {json:{...r,b8:{release:'B8.1',component:'monitor',phase,scheduled,blocked,assessment:'NOT_VALIDATED',eligible_for_oos:false,eligible_for_forward:false,\n  reference:'MACD_2H_SIGN',simulation_only:true,cycle:r.scan_cycle_id??null,run:r.run_id??null,cursor:r.cursor??null,\n  requests:r.metrics?.requests??null,retries:r.metrics?.retries??null,elapsed_ms:r.metrics?.duration_ms??null,\n  rejected:r.counts?.REJECTED??null,invalid:r.counts?.INVALID_DATA??null}}};\n});"
+        }
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "B5 Report",
+      "target": "B8 monitor evidence",
+      "sourceIndex": 0,
+      "targetIndex": 0
+    }
+  ]
+}

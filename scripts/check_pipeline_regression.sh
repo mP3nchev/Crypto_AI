@@ -29,9 +29,12 @@ ALLOWED=(
   # v2 has no 2h timeframe: the 9 two-hour indicators are computed from Binance candles (TA-Lib algorithms).
   "row2/2H INDICATOR CALCULATOR"
   "row2/TAAPI v2 MIGRATION — N8N CONFIG"
+  "row2/b1-usdm-control.js"
 )
 
 FAIL=0
+# Only the previously reviewed Batch 1 control file is allowed.
+[ "$(git rev-parse HEAD:row2/b1-usdm-control.js)" = "a19a4b3455248337cac3586e45db46da76d581f4" ] || { echo "B1 control drift"; FAIL=1; }
 echo "== files changed in row1/ … row4/"
 # -z: NUL-separated, so the unusual file names (spaces, em dash) are handled exactly
 while IFS= read -r -d '' f; do

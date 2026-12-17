@@ -1,0 +1,3 @@
+with c as (select count(*) cycles, min(started_at) since_at, max(finished_at) until_at, sum((metrics->>'requests')::int) reported_requests, sum((metrics->>'retries')::int) retries, max((metrics->>'duration_ms')::int) elapsed_ms from crypto_b4.scan_cycles where run_id='b4'),
+m as (select count(*) filter(where probe) probes,count(*) filter(where not probe) other_runs from crypto_b5.paper_monitor_runs where run_id='b4')
+select c.*,m.*,(select count(*) from crypto_b5.paper_positions) positions,(select count(*) from crypto_b7.schedule_origin) schedule_origins,(select count(*) from crypto_b4.scan_results) inputs,(select pg_total_relation_size('crypto_b4.scan_results')) bytes_with_indexes from c,m;
