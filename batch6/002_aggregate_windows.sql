@@ -128,12 +128,5 @@ begin
  end if;
  return crypto_b2.dispatch_v2(p);
 end $$;
-alter table paper_equity enable row level security;
-alter table funding_windows enable row level security;
-alter table unresolved enable row level security;
-alter table trade_proof enable row level security;
-alter table run_origin enable row level security;
-revoke all on all tables in schema crypto_b5 from public,anon,authenticated;
-revoke all on all functions in schema crypto_b5 from public,anon,authenticated;
-revoke all on function crypto_b2.dispatch(jsonb) from public,anon,authenticated;
+
 commit;
