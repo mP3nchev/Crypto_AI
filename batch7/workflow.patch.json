@@ -1,0 +1,222 @@
+{
+  "scanner": [
+    {
+      "type": "setWorkflowSettings",
+      "settings": {
+        "timezone": "UTC"
+      }
+    },
+    {
+      "type": "addNode",
+      "node": {
+        "name": "B7 Scan UTC",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          -240,
+          5100
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "2 8-22/2 * * *"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "B7 Scan UTC",
+      "target": "B2 Mode",
+      "sourceIndex": 0,
+      "targetIndex": 0
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Mode",
+      "parameters": {
+        "jsCode": "const scheduled=$('B7 Scan UTC').isExecuted;\nconst clock=scheduled?Date.parse($input.first().json.timestamp):0;\nif(scheduled&&!Number.isSafeInteger(clock))throw Error('BAD_SCHEDULE');\nreturn [{json:{batch:scheduled?'B4':'PREVIEW',T:scheduled?Math.floor(clock/7200000)*7200000:0,scoring:'FIX',scheduled}}];"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Register",
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:Object.assign({},$json,{b7_owner:$execution.id,b7_schedule:$('B2 Mode').first().json.scheduled===true})}) }}"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Store selection",
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:Object.assign({},$json,{b7_owner:$execution.id,b7_schedule:$('B2 Mode').first().json.scheduled===true})}) }}"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Store batch",
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:Object.assign({},$json,{b7_owner:$execution.id,b7_schedule:$('B2 Mode').first().json.scheduled===true})}) }}"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Fetch cycle",
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:Object.assign({},$json,{b7_owner:$execution.id,b7_schedule:$('B2 Mode').first().json.scheduled===true})}) }}"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Finish",
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:Object.assign({},$json,{b7_owner:$execution.id,b7_schedule:$('B2 Mode').first().json.scheduled===true})}) }}"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B4 Store signals",
+      "parameters": {
+        "url": "__SUPABASE_PROJECT_URL__/rest/v1/rpc/crypto_b2_control",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({p:Object.assign({},$json,{b7_owner:$execution.id,b7_schedule:$('B2 Mode').first().json.scheduled===true})}) }}"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Check registration",
+      "parameters": {
+        "jsCode": "const rsp=$input.first().json;if(rsp.statusCode!==200||!rsp.body||rsp.body.status==='CONFLICT')throw Error('REGISTRY '+rsp.statusCode+' '+(rsp.body?.message||rsp.body?.status||''));const out=rsp.body;\nif(out.skip)return [{json:{closed:true,report:out}}];\nreturn [{json:{...out,statusCode:200,body:out}}]"
+      },
+      "replace": true
+    },
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B2 Report",
+      "parameters": {
+        "jsCode": "const rsp=$input.first().json;if(rsp.statusCode!==200||!rsp.body||rsp.body.status==='CONFLICT')throw Error('REGISTRY '+rsp.statusCode+' '+(rsp.body?.message||rsp.body?.status||''));const out=rsp.body;\nif(out.skip)return [{json:{...out,confirmed:0,notification:'DISABLED'}}];\nconst all=$('SCORE AGGREGATOR').isExecuted?$('SCORE AGGREGATOR').all().map(a=>a.json).filter(x=>x.symbol):[];\nconst active=$('B3 Select version').isExecuted?$('B3 Select version').all()[0]?.json.strategy_version:null;\nconst audit=all.map(x=>({symbol:x.symbol,cycle:x.scan_cycle_id,strategy:x.strategy_version,config_version:x.config_version,config_hash:x.config_hash,score:x.exact_score,side:x.signal_direction,regime:x.market_condition,floor:x.score_floor,weights:x.applied_weights,components:[x.momentum_score,x.trend_score,x.volatility_score,x.volume_score,x.price_action_score],...x.diagnostic}));\nconst decisions=Object.values(out.candidates||{});\nconst dist={before:{},after:{}};\nconst configs=Object.fromEntries(all.map(x=>[x.strategy_version,x.score_config]));\nfor(const x of audit.filter(x=>x.strategy===active)){\n const a=x.atr_status||'UNKNOWN';dist.before[a]=(dist.before[a]||0)+1;\n const c=decisions.find(c=>c.symbol===x.symbol);\n if(c?.checks?.entry_validation?.passed===true)dist.after[a]=(dist.after[a]||0)+1;\n}\nconst missing=decisions.filter(c=>c.stage==='score'||c.stage==='score_input').map(c=>c.symbol);\nconst counts=Object.fromEntries(['INVALID_DATA','REJECTED','NOT_SELECTED','SELECTED'].map(k=>[k,decisions.filter(x=>x.status===k).length]));\nconst confirmed=out.metrics?.confirmed||0;\nif(!out.preview&&out.status!=='FAILED'&&out.run_id==='b4'&&(Object.values(counts).reduce((a,b)=>a+b,0)!==out.expected_symbols||counts.SELECTED!==confirmed))throw Error('REGISTRY_MISMATCH');\nconst archived=$('B4 Saved result').isExecuted;\nif(!archived&&!out.preview&&out.run_id==='b4'&&out.status==='OK'&&out.paper_positions!==confirmed)throw Error('PAPER_COUNT_MISMATCH');\nconst paper_check=out.run_id!=='b4'||out.preview?'PREVIEW_OR_LEGACY':archived?'ARCHIVED':out.status==='OK'?'MATCHED':'NOT_ISSUED';\nreturn [{json:{...out,notification:'DISABLED',counts,confirmed,paper_check,active_strategy:active,comparison:audit,configs,atr_distribution:dist,scoring_errors:missing}}];"
+      },
+      "replace": true
+    },
+    {
+      "type": "setNodeDisabled",
+      "nodeName": "Send to Telegram",
+      "disabled": true
+    }
+  ],
+  "monitor": [
+    {
+      "type": "updateNodeParameters",
+      "nodeName": "B5 Mode",
+      "parameters": {
+        "jsCode": "return [{json:{op:'paper_get_monitor_targets',probe:false,b7_schedule:$('B5 HH05 UTC').isExecuted}}];"
+      },
+      "replace": true
+    }
+  ]
+}

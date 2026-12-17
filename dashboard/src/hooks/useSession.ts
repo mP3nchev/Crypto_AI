@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, usingDevToken } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { SESSION_EXPIRED_EVENT } from '../lib/api';
 
 export type SessionState =
@@ -9,12 +9,10 @@ export type SessionState =
   | { status: 'signed-in'; email: string | null };
 
 export function useSession(): SessionState {
-  const [state, setState] = useState<SessionState>(
-    usingDevToken ? { status: 'signed-in', email: 'local-dev' } : { status: 'loading' },
-  );
+  const [state, setState] = useState<SessionState>({ status: 'loading' });
 
   useEffect(() => {
-    if (usingDevToken || !supabase) {
+    if (!supabase) {
       if (!supabase) setState({ status: 'signed-out', expired: false });
       return;
     }
