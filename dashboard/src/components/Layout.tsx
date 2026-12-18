@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { RefreshContext } from '../hooks/refresh';
 import { useAsync } from '../hooks/useAsync';
 import { report, reportParams } from '../lib/api';
@@ -13,8 +13,10 @@ const links = [
   ['/positions', 'Позиции'],
   ['/calendar', 'Календар'],
   ['/analytics', 'Анализи'],
+  ['/skipped', 'Пропуснати'],
 ];
 export function Layout({ email }: { email: string | null }) {
+  const skipped = useLocation().pathname.replace(/\/$/, '') === '/skipped';
   const { refresh } = useContext(RefreshContext),
     [sp, set] = useSearchParams();
   const { p_tz: tz } = reportParams(sp);
@@ -48,6 +50,7 @@ export function Layout({ email }: { email: string | null }) {
         </nav>
       </header>
       <main className="shell">
+        {skipped ? <Outlet /> : <>
         <div className="labelrow">
           <strong>Портфейл · USDT</strong>
           <span>
@@ -84,6 +87,7 @@ export function Layout({ email }: { email: string | null }) {
             )}
           </>
         )}
+        </>}
         <footer>Тестови средства · Само за четене · Без борсови поръчки</footer>
       </main>
     </div>

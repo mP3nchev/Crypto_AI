@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { SkippedPage } from './pages/SkippedPage';
 import { Layout } from './components/Layout';
 import { Login } from './components/Login';
 import { RefreshContext } from './hooks/refresh';
@@ -39,6 +40,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<Layout email={session.email} />}>
+            <Route path="skipped" element={<SkippedPage />} />
             <Route index element={<DailyPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="positions" element={<PositionsPage />} />
