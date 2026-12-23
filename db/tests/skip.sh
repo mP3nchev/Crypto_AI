@@ -50,7 +50,7 @@ eq 'the connection was cut' "$(q -d postgres -c "select count(pg_terminate_backe
 eq 'no page, candle or result is left' "$(state)" "$before"
 
 echo '== Success, lost answer, repeats'
-q -d postgres -c 'create database b8_test_3 template b8_test_1' -c 'create database b8_test_4 template b8_test_1'
+q -d postgres -c 'create database b8_test_3 template b8_test_1' -c 'create database b8_test_4 template b8_test_1' -c 'create database b8_test_6 template b8_test_1'
 r=$(finish_with "$(body "$P")"); eq 'finished' "$(s "select '$r'::jsonb->>'status' in ('OK','EMPTY') and '$r'::jsonb->>'errors'='0'")" t
 after=$(state); [[ "$after" != "$before" ]]; pass 'the result was written'
 eq 'the same call after a lost answer' "$(finish_with "$(body "$P")")" "$r"
@@ -60,6 +60,11 @@ eq 'no repeat wrote anything: cash, events, equity, candles' "$(state)" "$after"
 eq 'begin for a finished slot' "$(s "select (api.skip_begin('$H')-'job_status')::text")" "{\"job\": \"$job\", \"status\": \"DUPLICATE_SLOT\"}"
 eq 'DUPLICATE_SLOT writes nothing' "$(state)" "$after"
 eq 'the main portfolio did not change' "$(main)" "$main0"
+
+d=b8_test_6; printf "select api.skip_finish(\$x\$%s\$x\$)" "$(body "$P")" > "$tmp/many"
+for i in $(seq 8); do psql -XqAt -U crypto_api -d $d -f "$tmp/many" > "$tmp/many.$i" 2>&1 & done; wait
+eq 'eight finishes at once: one result, the rest LOCKED or the same result' "$(cat "$tmp"/many.? | sort -u | grep -vc LOCKED) $(cat "$tmp"/many.? | grep -v LOCKED | sort -u)" "1 $r"
+eq 'the same rows as after one finish' "$(state)" "$after"; d=b8_test_1
 
 echo '== The order and the duplicates of the pages do not matter'
 d=b8_test_3; eq 'pages in reverse order, one of them twice' "$(finish_with "$(body "(select jsonb_agg(v order by o desc) from jsonb_array_elements($P||jsonb_build_array($P->0)) with ordinality z(v,o))")")" "$r"

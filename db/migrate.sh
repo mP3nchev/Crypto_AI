@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # M2-03: brings one database to the version in Git. Safe to repeat, to interrupt and to start twice at the same time.
-#   migrate.sh <database> <period|app> [--restored]
+#   migrate.sh <database> <period|app> [--restored|--check]
 # Connection: PG* of a superuser or of crypto_owner. The database must belong to crypto_owner.
 # Each file is one transaction together with its row in ops.migrations. A file that was applied may never change.
+# --check: writes nothing and fails when a file still has to be applied.
 # --restored: the portable archive already holds what 001_crypto.sql creates (TECHNICAL_SPEC 3.6), so that file is recorded and not run.
 set -Eeuo pipefail
 die() { echo "ERROR $1" >&2; exit 1; }
-cd "$(dirname "$0")/.."; export PGDATABASE=${1:-} LC_ALL=C; kind=${2:-}; restored=false
+cd "$(dirname "$0")/.."; export PGDATABASE=${1:-} LC_ALL=C; kind=${2:-}; restored=false; check=false
 [[ "$PGDATABASE" =~ ^[a-z][a-z0-9_]+$ && ( "$kind" == period || "$kind" == app ) ]] || die 'usage: migrate.sh <database> <period|app> [--restored]'
-[[ -z "${3:-}" ]] || { [[ "$3" == --restored && "$kind" == period ]] && restored=true || die USAGE; }
+case "${3:-}" in '') ;; --check) check=true ;; --restored) [[ "$kind" == period ]] || die USAGE; restored=true ;; *) die USAGE ;; esac
 if [[ $kind == period ]]; then dirs='db/baseline db/migrations'; else dirs=db/app; fi
 dirs=${MIGRATION_DIRS:-$dirs}
 files=$(for d in $dirs; do for f in "$d"/*.sql; do [[ ! -f "$f" ]] || echo "$(basename "$f") $f"; done; done | sort)
@@ -28,6 +29,9 @@ $session
 do \$\$begin
  if current_setting('server_version_num')::int/10000<>17 then raise exception 'SERVER_NOT_17';end if;
  if (select pg_get_userbyid(datdba) from pg_database where datname=current_database())<>'crypto_owner' then raise exception 'DATABASE_NOT_OWNED_BY_CRYPTO_OWNER';end if;
+ -- The order of text decides ties in the engine, so every database has the same collation.
+ if (select concat(pg_encoding_to_char(encoding),datlocprovider,datlocale) from pg_database where datname=current_database()) is distinct from 'UTF8ien-US' then raise exception 'DATABASE_LOCALE';end if;
+ if $check and to_regclass('ops.migrations') is null then raise exception 'NOT_MIGRATED';end if;
 end\$\$;
 select pg_advisory_lock(72151,1) \\g /dev/null
 begin;
@@ -54,6 +58,8 @@ do \$\$declare n text; w jsonb:='[$want]'; begin
  if found then raise exception 'MIGRATION_UNKNOWN %',n;end if;
  select j->>0 into n from jsonb_array_elements(w) j where not exists(select from ops.migrations where name=j->>0) and j->>0<(select max(name) from ops.migrations) order by 1 limit 1;
  if found then raise exception 'MIGRATION_OUT_OF_ORDER %',n;end if;
+ select j->>0 into n from jsonb_array_elements(w) j where $check and not exists(select from ops.migrations where name=j->>0) order by 1 limit 1;
+ if found then raise exception 'MIGRATION_MISSING %',n;end if;
 end\$\$;
 select count(*) as before from ops.migrations \\gset
 S

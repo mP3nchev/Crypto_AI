@@ -39,6 +39,9 @@ q -d crypto_dirty -c "insert into crypto_b5.paper_candles(symbol,kind,open_time,
 expect PERIOD_NOT_EMPTY 'one candle is enough' q -d crypto_dirty -v name=dirty -v warmup_from="$(t 0)" -v starts_at="$(t 2)" -v scan_end="$(t 26)" -v drain_end="$(t 100)" -f db/period.sql
 eq 'no period was written' "$(q -d crypto_dirty -c 'select count(*) from ops.period')" 0
 
+q -d crypto_dirty -c "delete from ops.migrations where name='003_api.sql'"; expect 'MIGRATION_MISSING 003_api.sql' 'check finds a missing migration' db/migrate.sh crypto_dirty period --check
+eq 'and does not apply it' "$(q -d crypto_dirty -c 'select count(*) from ops.migrations')" 2
+
 echo '== warmup and activate'
 eq 'api.period during the warmup' "$(q -d crypto_first -c "select (api.period()->>'scan_allowed')||' '||(api.period()->>'monitor_allowed')")" 'false true'
 expect OUTSIDE_WARMUP 'warmup of a period that is far away' $P warmup second
@@ -75,13 +78,16 @@ f "update crypto_skip.paper_positions set status='CLOSED',data_status='DATA_GAP'
 f "update crypto_skip.paper_positions set data_status='OK'; update crypto_b5.paper_config set paused='CONFLICT:x'" >/dev/null; expect PERIOD_NOT_FINISHED 'a paused portfolio' $P close first
 f "update crypto_b5.paper_config set paused=null; select crypto_b2.dispatch('{\"op\":\"paper_get_monitor_targets\"}')" >/dev/null; expect PERIOD_NOT_FINISHED 'an unfinished job' $P close first
 expect DECISION_TOO_SHORT 'a decision without a reason' $P close first --decision ok
+can() { psql -XqAt -U crypto_api -d crypto_first -c "select has_function_privilege('api.control(jsonb)','execute')"; }
+expect ERROR 'close stops at the register' env bash -c 'psql(){ if [[ "$*" == *"o=One job"* ]]; then echo ERROR >&2; return 2; fi; command psql "$@"; }; export -f psql; '"$P"' close first --decision "One job was left open"'
+eq 'the period is still open for the API' "$(status first) $(can)" 'DRAINING t'
 m0=$(money); eq 'close with a recorded decision of the owner' "$($P close first --decision 'One job was left open; accepted by the owner.')" CLOSED
 eq 'the decision and the facts are kept' "$(q -d crypto_app -c "select owner_decision||' '||(close_facts->>'open_jobs') from crypto_app.periods where name='first'")" 'One job was left open; accepted by the owner. 1'
 eq 'no number was changed' "$(money)" "$m0"
 expect 'permission denied' 'the API cannot write in a closed period' psql -XqAt -v ON_ERROR_STOP=1 -U crypto_api -d crypto_first -c 'select api.control(null)'
 
 echo '== archive'
-expect ERROR 'the restored copy differs' env bash -c 'pg_restore(){ command pg_restore "$@" && psql -Xqd crypto_verify_first -c "update crypto_b5.paper_config set fee=0.1"; }; export -f pg_restore; '"$P"' archive first'
+expect MANIFEST_DIFFERS 'the restored copy differs' env bash -c 'pg_restore(){ command pg_restore "$@" && psql -Xqd crypto_verify_first -c "update crypto_b5.paper_config set fee=0.1"; }; export -f pg_restore; '"$P"' archive first'
 eq 'the status is as before' "$(status first)" CLOSED
 $P archive first | grep -qx ARCHIVED; pass 'archive after a verified restore; the copy of the failed run is replaced'
 eq 'archive again' "$($P archive first)" ALREADY_ARCHIVED

@@ -38,5 +38,7 @@ put 007_h.sql 'create table s.h(i int);'; eq 'the same command finishes the work
 
 new crypto_full; q -d $db -c 'create table public.keep(i int)'; expect TARGET_NOT_EMPTY 'a database with other objects' m; eq 'it was not touched' "$(q -d $db -c "select to_regnamespace('ops') is null")" t
 q -d postgres -c 'create database crypto_foreign'; db=crypto_foreign; expect DATABASE_NOT_OWNED 'a database of another owner' m
-new crypto_empty; expect NOT_A_RESTORED_ARCHIVE '--restored on an empty database' m --restored
+q -d postgres -c "create database crypto_c owner crypto_owner template template0 locale_provider libc locale 'C'"; db=crypto_c; expect DATABASE_LOCALE 'a database with another collation' m
+new crypto_empty; expect NOT_MIGRATED '--check on an empty database' m --check
+ expect NOT_A_RESTORED_ARCHIVE '--restored on an empty database' m --restored
 finish

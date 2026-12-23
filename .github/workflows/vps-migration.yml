@@ -72,3 +72,30 @@ jobs:
           docker build -q -f deploy/placeholder/dashboard.Dockerfile -t crypto-ai-dashboard:dev .
           docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
       - run: bash tests/deploy/run.sh
+
+  database:
+    name: Database (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: matrix.suite == 'batches'
+        run: npm install --no-save --ignore-scripts alasql@4.23.5
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: db/tests/run.sh ${{ matrix.suite }}
+
+  database-runner:
+    name: Database (a broken suite fails the job)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: db/tests/runner.sh

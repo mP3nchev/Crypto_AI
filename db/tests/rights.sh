@@ -37,4 +37,9 @@ q -d crypto_one -c 'set role crypto_owner; create function api.later() returns i
 expect 'permission denied' 'a function that is added later is closed' as crypto_api crypto_one -c 'select api.later()'
 q -d postgres -c 'create database crypto_closed owner crypto_owner'; db/migrate.sh crypto_closed period >/dev/null; q -d crypto_closed -c 'revoke connect on database crypto_closed from crypto_api'
 expect 'permission denied for database' 'without CONNECT the role does not enter another period' as crypto_api crypto_closed -c 'select 1'
+
+echo '== Backup'
+q -d postgres -c 'alter role crypto_backup login bypassrls; grant pg_read_all_data to crypto_backup' # what backup/init.sh does
+pg_dump -U crypto_backup -d crypto_one | grep -c '^COPY ' > "$tmp/tables"; eq 'crypto_backup reads every table' "$(cat "$tmp/tables")" "$(q -d crypto_one -c "select count(*) from pg_class c join pg_namespace n on n.oid=relnamespace where relkind='r' and nspname ~ '^(crypto_|ops)'")"
+for x in 'update crypto_b5.paper_config set balance=1' 'select api.control(null)' 'select crypto_b2.dispatch(null)'; do expect 'permission denied' "crypto_backup: $x" as crypto_backup crypto_one -c "$x"; done
 finish

@@ -8,8 +8,10 @@ build_source b8_test_1; live_fingerprint b8_test_1; pass 'the build equals the f
 new_db b8_test_2
 print() { q -d "$1" -f db/tests/fingerprint.sql; }
 print b8_test_1 > "$tmp/live"; print b8_test_2 > "$tmp/new"
+cmp "$tmp/live" db/live/objects.txt; pass 'db/live/objects.txt lists the objects of the running system'
 [[ $(grep -c '^function ' "$tmp/live") == 41 && $(grep -c '^function ' "$tmp/new") == 39 && $(wc -l < "$tmp/live") -gt 700 ]]; pass "$(wc -l < "$tmp/live") objects read, 41 functions in the running system and 39 in the baseline"
 for k in column constraint default function index rls schema sequence trigger table view depends; do grep -q "^$k " "$tmp/live" || { echo "FAIL: no $k"; exit 1; }; done; pass 'every kind of object is present'
+db/tools/check_objects.sh b8_test_2 >/dev/null; pass 'the check that a restore uses accepts the baseline'
 delta() { diff "$tmp/live" "$1" | sed -n 's/^\([<>]\) /\1 /p' || true; }
 grep -v '^#' db/tests/allowed_differences.txt > "$tmp/allowed"; [[ $(wc -l < "$tmp/allowed") == 14 ]]
 delta "$tmp/new" > "$tmp/delta"; diff "$tmp/allowed" "$tmp/delta"; pass "the only differences are the $(wc -l < "$tmp/delta") allowed ones"
@@ -20,6 +22,7 @@ broken() { # broken <name> <statement> <expected text>
   q -d postgres -c 'drop database if exists b8_test_3' -c 'create database b8_test_3 template b8_test_2' 2>/dev/null
   q -d b8_test_3 -c "$2" >/dev/null; print b8_test_3 > "$tmp/bad"; delta "$tmp/bad" > "$tmp/bad.delta"
   if diff "$tmp/allowed" "$tmp/bad.delta" > "$tmp/why"; then echo "FAIL: not noticed: $1"; exit 1; fi
+  if db/tools/check_objects.sh b8_test_3 >/dev/null 2>&1; then echo "FAIL: check_objects.sh accepts: $1"; exit 1; fi
   grep -q -- "$3" "$tmp/why" || { echo "FAIL: $1"; cat "$tmp/why"; exit 1; }; pass "negative: $1"; }
 broken 'one digit in a function' "do \$\$declare f text:=pg_get_functiondef('crypto_b5.cash_exit'::regproc);g text:=replace(f,'/100 else','/99 else');begin if f=g then raise 'x';end if;execute g;end\$\$" 'function crypto_b5.cash_exit'
 broken 'additional function' 'create function crypto_b5.extra() returns int language sql as $$select 1$$' 'function crypto_b5.extra'
