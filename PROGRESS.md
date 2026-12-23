@@ -100,15 +100,17 @@ SHA на самата документация е SHA на commit-а, преда
 
 ### Фаза 4: n8n и SKIPPED
 
+[Отчет](docs/vps-migration/PHASE_4_REPORT.md)
+
 | ID | Задача | Зависи от | Статус |
 |---|---|---|---|
-| M4-01 | Нов credential и node `Config` с базов API адрес | M1-02, M3-02 | `NOT STARTED` |
-| M4-02 | Копие на Paper Monitor | M0-04, M3-03, M4-01 | `NOT STARTED` |
-| M4-03 | Копие на Scanner от `n8n/base` | M4-02 | `NOT STARTED` |
-| M4-04 | Нов workflow `SKIPPED MONITOR` | M4-02 | `NOT STARTED` |
-| M4-05 | Sanitised workflows и автоматичен diff | M4-02, M4-03, M4-04 | `NOT STARTED` |
-| M4-06 | Тестове за прекъсване със записани или синтетични данни | M4-05 | `NOT STARTED` |
-| M4-07 | По избор: един жив TAAPI smoke test | M4-06, Q5 | `NOT STARTED` |
+| M4-01 | Нов credential и node `Config` с базов API адрес | M1-02, M3-02 | `IN REVIEW` |
+| M4-02 | Копие на Paper Monitor | M0-04, M3-03, M4-01 | `IN REVIEW` |
+| M4-03 | Копие на Scanner от `n8n/base` | M4-02 | `IN REVIEW` |
+| M4-04 | Нов workflow `SKIPPED MONITOR` | M4-02 | `IN REVIEW` |
+| M4-05 | Sanitised workflows и автоматичен diff | M4-02, M4-03, M4-04 | `IN REVIEW` |
+| M4-06 | Тестове за прекъсване със записани или синтетични данни | M4-05 | `IN REVIEW` |
+| M4-07 | По избор: един жив TAAPI smoke test | M4-06, Q5 | `BLOCKED`: процедурата и симулацията са готови; реалната заявка чака разрешение |
 
 ### Фаза 5: Dashboard
 
@@ -241,3 +243,4 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | 23.12.2026 | Фаза 3 в същия клон, след изрично одобрение на собственика в сесията. Само изолирана среда. [Отчет](docs/vps-migration/PHASE_3_REPORT.md). Няма deployment и merge. |
 | 23.12.2026 | [Повторен A2 и одит на Етап 3](docs/vps-migration/AUDIT_PHASE_3.md) върху `aaba3f7` от [#32](https://github.com/mP3nchev/Crypto_AI/pull/32). CI 30/30. Възложени F3-01–05 и изолирани Етапи 4–5. Стоп преди Етап 6. |
 | 23.12.2026 | Корекции F3-01–F3-05 в клон `opus/f3-fixes-stage4-5`, код до `a882dea`. [Отчет](docs/vps-migration/PHASE_3_REMEDIATION.md). Следва Етап 4. |
+| 23.12.2026 | Етап 4: копия на Monitor и Scanner и нов SKIPPED, проверени в локален n8n 3.4.4. [Отчет](docs/vps-migration/PHASE_4_REPORT.md). Нищо не е импортирано на сървъра. |

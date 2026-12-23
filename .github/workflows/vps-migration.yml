@@ -48,6 +48,25 @@ jobs:
       - run: node n8n/tools/check.mjs
       - run: bash tests/ops/archive_tags.sh
 
+  n8n:
+    name: Workflows in n8n (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [equal, skipped, faults, scan, smoke]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --prefix api
+      - run: |
+          docker build -q -f api/Dockerfile -t crypto-ai-api:dev .
+          docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: n8n/test/run.sh ${{ matrix.suite }}
+
   backup:
     name: Archive, backup and restore with synthetic data
     runs-on: ubuntu-latest
