@@ -44,15 +44,28 @@ export function internalApp(c: Config, db: Database, log: (line: object) => void
   // A Buffer is sent in binary form, which for the type text is exactly its bytes.
   app.post('/internal/v1/control', async (req, reply) => reply.type(json).send(await call('select api.control($1::text::jsonb)::text', [body(req)])));
   app.post('/internal/v1/skip/begin', async (req, reply) => reply.type(json).send(await call("select api.skip_begin(($1::text::jsonb->>'scheduled_for')::timestamptz)::text", [body(req)])));
-  // One at a time, and the next body is not even read before the answer to the one before it: the engine has one lock for them,
-  // and a large body is copied several times on its way to PostgreSQL.
+  // One at a time, and the next body is not even read before the end of the one before it: the engine has one lock for them,
+  // and a large body is copied several times on its way to PostgreSQL. A turn ends when the caller is gone AND the statement has ended:
+  // a statement goes on without its caller. Whoever leaves while waiting gives up only their own turn.
+  type Turn = { gone: boolean; working: boolean; end: () => void };
+  const turns = new WeakMap<FastifyRequest, Turn>();
   let last: Promise<unknown> = Promise.resolve();
-  const oneByOne = async (_req: FastifyRequest, reply: FastifyReply) => {
-    const before = last;
-    last = new Promise((done) => reply.raw.once('close', done));
+  const oneByOne = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (req.raw.socket.destroyed) throw problem(400, 'CALLER_GONE'); // "close" has already been and would never end this turn
+    const turn: Turn = { gone: false, working: false, end: () => undefined }, over = new Promise<void>((end) => { turn.end = end; }), before = last;
+    turns.set(req, turn);
+    last = before.then(() => over);
+    reply.raw.once('close', () => { turn.gone = true; if (!turn.working) turn.end(); });
     await before;
+    if (turn.gone) throw problem(400, 'CALLER_GONE');
   };
-  app.post('/internal/v1/skip/finish', { bodyLimit: LIMIT.finish, onRequest: oneByOne }, async (req, reply) => reply.type(json).send(await call('select api.skip_finish($1::text::jsonb)::text', [body(req)])));
+  app.post('/internal/v1/skip/finish', { bodyLimit: LIMIT.finish, onRequest: oneByOne }, async (req, reply) => {
+    const turn = turns.get(req)!;
+    if (turn.gone) throw problem(400, 'CALLER_GONE');
+    turn.working = true;
+    try { return reply.type(json).send(await call('select api.skip_finish($1::text::jsonb)::text', [body(req)])); }
+    finally { turn.working = false; if (turn.gone) turn.end(); }
+  });
   app.get<{ Querystring: { cycle_key?: string | string[] } }>('/internal/v1/receipts', async (req, reply) => {
     const key = req.query.cycle_key;
     if (typeof key !== 'string' || !key) throw problem(400, 'CYCLE_KEY_MISSING');
