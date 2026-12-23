@@ -7,7 +7,7 @@
 | Дата на проверките | 23.12.2026 г., UTC |
 | Свързани файлове | [EXECUTION_PLAN.md](EXECUTION_PLAN.md), [PROGRESS.md](../../PROGRESS.md) |
 
-Репозиторито е публично. Затова тук няма IP адреси, домейни, project refs, идентификатори на credentials, имена на други проекти на сървъра и стойности на secrets. Използват се означения като `<DASHBOARD_HOST>` и `<N8N_NETWORK>`.
+Репозиторито е публично. Затова тук няма IP адреси, домейни, project refs, идентификатори на credentials, имена на други проекти на сървъра и стойности на secrets. Използват се означения като `<DASHBOARD_HOST>`.
 
 Маркировка на твърденията: **[П]** означава проверено в тази сесия, **[И]** означава извод от проверени данни, **[Н]** означава непроверено, което трябва да се установи от посочената задача в плана.
 
@@ -225,7 +225,7 @@ DDL на част от legacy `public` таблиците липсва в Git. �
       │ api :8080    │       │ dashboard    │   мрежа: edge
       │     :8081 ───┼──┐    │ nginx        │
       └──────┬───────┘  │    └──────────────┘
-   мрежа: db │          │ мрежа: <N8N_NETWORK> (external)
+   мрежа: db │          │ порт само на docker0 адреса
    (internal)│          ▼
       ┌──────┴──────┐  n8n (съществуващ) ──► TAAPI, Binance
       │ postgres 17 │
@@ -383,9 +383,11 @@ Schedule 10 * * * * → Period → skip/begin (slot HH:10)
 
 Остатъчен риск, който съществува и днес: ако trade страницата се провали, а mark успее, записаната последна mark минута може да даде `CONFLICT` следващия час. Това е следствие от раздел 4 и се решава само чрез POST-01, не в миграцията.
 
-### 7.3 Нерешена проверка
+### 7.3 Вътрешен път от n8n към API
 
-Името на Docker мрежата на n8n и дали n8n позволява HTTP заявки към частни адреси не са проверени [Н → M1-02]. Compose файлът на n8n не беше отворен, за да не се прочетат secrets. Ако частните адреси са блокирани, миграцията на n8n спира и собственикът избира между контролирана промяна в n8n след TECH3 и ограничен route към 8081. Публикуване на internal API в интернет не е автоматично решение.
+Проверено в M1-02 с временен workflow и контейнер [П]: n8n достига HTTP адрес на Docker bridge (`docker0`) на сървъра и SSRF защитата не го спира. Избраният път е порт 8081 на API, публикуван **само** на този адрес (`INTERNAL_BIND`). API не влиза в мрежа на n8n и настройките на n8n не се променят.
+
+Последици: всеки контейнер на сървъра може да стигне порта, затова bearer token е задължителен за всички `/internal/v1/*`. Портът не е достъпен през публичния адрес. Съдържанието не е криптирано по пътя, но не напуска сървъра.
 
 ## 8. Dashboard
 
@@ -412,20 +414,20 @@ Schedule 10 * * * * → Period → skip/begin (slot HH:10)
 ```text
 deploy/
   compose.yaml           postgres, api, dashboard, backup
-  compose.func.yaml      отделен проект crypto-ai-func, volume и alias
-  env.example            само имена на променливи
+  compose.tls.yaml       Traefik labels, добавя се след DNS запис
+  env.example            променливи; един файл за всяка среда, без secrets
   RUNBOOK.md
-/opt/crypto-ai/secrets/  създава се ръчно, mode 0600, извън Git
+/opt/crypto-ai/<env>/secrets/  генерира се при първия старт, mode 0400, извън Git
 ```
 
 | Service | Мрежи | Volume | Memory limit | CPU limit | Health check |
 |---|---|---|---:|---:|---|
-| `postgres` | `db` | `crypto_pg17` | 512 MB | 1.0 | `pg_isready` |
-| `api` | `db`, `edge`, `<N8N_NETWORK>` | няма | 192 MB | 0.5 | `/healthz` |
+| `postgres` | `db` | `crypto_pg17_<env>` | 512 MB | 1.0 | `pg_isready` |
+| `api` | `db`, `edge` | няма | 192 MB | 0.5 | `/healthz` |
 | `dashboard` | `edge` | няма | 128 MB | 0.25 | HTTP `/` |
 | `backup` | `db`, `edge` | малък spool | 256 MB | 0.5 | Възраст на последния успех, от собствения status файл |
 
-- `db` е `internal: true`. API има уникален alias `crypto-api` в мрежата на n8n, а функционалната среда има `crypto-api-func`.
+- `db` е `internal: true`. Internal портът на API се публикува само на адреса на `docker0` (раздел 7.3); двете среди имат различни портове.
 - Контейнерите `api`, `dashboard` и `backup` работят като non-root, с read-only filesystem, `no-new-privileges` и без Linux capabilities.
 - Начална настройка на PostgreSQL: `shared_buffers=128MB`, `max_connections=20`, `work_mem=8MB`. API pool е до 5 връзки.
 - Логове: `json-file`, 10 MB × 5. Не се записват body, cookie, token и парола.
@@ -567,9 +569,8 @@ deploy/
 
 | ID | Точка | Задача | Влияние |
 |---|---|---|---|
-| U1 | n8n мрежа, SSRF ограничения, execution retention | M1-02 | Избор на вътрешен път |
-| U2 | Firewall, SSH и filesystem на VPS | M1-01 | Условие за deployment |
-| U4 | Живият Dashboard през HTTPS | M0-05 | Сравнение на UI |
+| U1 | Execution retention в n8n | M4-01 | Пътят и SSRF са проверени в M1-02 |
+| U4 | Отчетите зад login в живия Dashboard | M0-05 | Кодът е потвърден: build от `3d7df01` дава същия JS bundle |
 | U5 | Supabase план, настройки и начин за `pg_dump` | M0-03 | Архив и финален export |
 | U6 | TAAPI план, квота и цена | M4-07 | Само за жив smoke test |
 | U7 | DNS контрол и hostname за func среда | M1-04 | Външен достъп до тестовата среда |

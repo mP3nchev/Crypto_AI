@@ -39,7 +39,7 @@ docker compose -p crypto-ai-func --env-file .env -f compose.yaml up -d --wait
 docker compose -p crypto-ai-func stop
 ```
 
-`down` пази volumes. **Не** използвай `down -v`, `docker volume rm` или `docker system prune`. Изтриването на проекта през Docker Manager маха и volumes, следователно и базата.
+`down` пази volumes. **Не** използвай `down -v`, `docker volume rm` или `docker system prune`. Не изтривай проекта през Docker Manager: не е проверено дали операцията пази volumes, следователно и базата.
 
 ## Secrets
 
@@ -61,7 +61,8 @@ docker compose -p crypto-ai-func stop
 2. Отделен Google Drive достъп за Crypto AI с обхват само до собствените му файлове (`drive.file`). Не се ползват credentials на други проекти.
 3. `rclone.conf` се поставя в `SECRETS_DIR/backup/`.
 4. Променливи: `AGE_RECIPIENT=age1...`, `TEST_KEY=no`, `BACKUP_REMOTE=<remote>:crypto-ai/func`, `REQUIRE_OFFSITE=true`.
-5. Провери ръчно копие и възстановяване от изтегленото копие.
+5. Изтрий `backup/test.key` и старите локални копия, криптирани с тестовия ключ.
+6. Провери ръчно копие и възстановяване от изтегленото копие.
 
 ```bash
 docker exec crypto-ai-func-backup-1 /opt/backup/backup.sh
@@ -92,7 +93,7 @@ docker exec crypto-ai-func-backup-1 /opt/backup/health.sh
 docker exec crypto-ai-func-postgres-1 createdb -h 127.0.0.1 -U postgres crypto_restore
 ```
 
-На машина с частния ключ, мрежа до целевата база и `REMOTE`/`RCLONE_CONFIG` за off-site копието:
+Не възстановявай в самия `backup` контейнер: `/tmp` там е 64 MB, а частният ключ не бива да е на сървъра. На машина с частния ключ, мрежа до целевата база и `REMOTE`/`RCLONE_CONFIG` за off-site копието:
 
 ```bash
 PGDATABASE=crypto_restore /opt/backup/restore.sh latest /path/to/key crypto_func
