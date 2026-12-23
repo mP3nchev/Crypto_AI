@@ -196,7 +196,7 @@ DDL на част от legacy `public` таблиците липсва в Git. �
 2. `pg_restore --section=pre-data` със списък (`-L`), от който са премахнати изключените обекти. RLS остава включено, без policies.
 3. `pg_restore --section=data`: таблици и sequences. Triggers още не съществуват, затова няма нови позиции.
 4. `pg_restore --section=post-data`: ключове, constraints, индекси и трите triggers.
-5. `002_ops.sql`, след това `003_api.sql` и правата. Редът за период се записва изрично; `period.sql` не се изпълнява.
+5. `002_ops.sql`, след това `003_api.sql` и правата. `period.sql` не се изпълнява. `db/restore_period.sh` проверява данните и обектите и чрез `period.sh adopt` записва периода като `CLOSED`, със затворени за запис права (раздел 5.3).
 6. Проверка спрямо manifest: редове, ключове, hashes, sequences, позиции, финансови суми, отчети и липса на препратки към `auth`, `net`, `cron` и Supabase роли извън описаните.
 
 Добавянето на `002` и `003` върху произволен dump не е валидна процедура. Архивът е приет едва когато restore е направен от **изтегленото off-site копие**. Архивите, manifests и ключовете стоят извън Git; тук се записват само статус и обобщение.
@@ -250,7 +250,7 @@ Wrappers в schema `api` (`SECURITY DEFINER`, фиксиран `search_path`):
 | `api.control(body jsonb)` | `crypto_b2.dispatch(body->'p')` | Без проверка на header |
 | `api.receipts(cycle_key text)` | Логиката на `crypto_b4_receipts` | Само четене |
 | `api.skip_begin(slot timestamptz)` | `crypto_skip.plan()` | Пренася от `start_hour` lock 810, 5-минутната защита от застъпване, `FAILED` за изоставен job и проверката на символите. Записва slot в съществуващия unique index `(run_id, scheduled_for)`. |
-| `api.skip_finish(body jsonb)` | `paper_ingest_candles` за всяка страница, после `evaluate` | Тялото на `finish_hour`, в което отговорите идват от заявката вместо от `net._http_response`. Всичко е в една транзакция. |
+| `api.skip_finish(body jsonb)` | `paper_ingest_candles` за всяка страница, после `evaluate` | Тялото на `finish_hour`, в което отговорите идват от заявката вместо от `net._http_response`. Записът на всички страници и оценяването са една транзакция. `skip_begin` само планира и е отделна транзакция; докато n8n тегли страниците, няма отворена SQL транзакция. |
 | `api.report(…)` | `crypto_b7.report` | Същите параметри като `crypto_b7_report` |
 | `api.skip_report()` | Тялото на `crypto_skip_report` без Auth проверката | Същият JSON |
 | `api.period()` | `ops.period` | Връща дати и `scan_allowed` / `monitor_allowed` по часовника на базата |
@@ -269,19 +269,52 @@ Wrappers в schema `api` (`SECURITY DEFINER`, фиксиран `search_path`):
 
 ### 5.3 Жизнен цикъл на периодите
 
-`crypto_app.periods` съдържа име, база, дати, статус, Git SHA, `strategy_version`, hash на `paper_config`, версии на трите workflow-а и image digests. Partial unique index допуска само един ред в `ACTIVE` или `DRAINING`.
+`crypto_app.periods` съдържа име, база, дати, статус и данни за версиите. Partial unique index допуска само един ред във `WARMUP`, `ACTIVE` или `DRAINING`: подготвителният Monitor вече пише в новата база.
 
 ```text
 PLANNED ──► WARMUP ──► ACTIVE ──► DRAINING ──► CLOSED ──► ARCHIVED
                 └── отказ ──► PLANNED (Scanner не е стартиран)
+PLANNED ──► DISCARDED          датите се освобождават, базата остава
+проверен restore ──► CLOSED    без WARMUP и ACTIVE
 ```
 
-Един скрипт `db/period.sh` изпълнява `create`, `check`, `activate`, `close` и `archive`:
+Един скрипт `db/period.sh` изпълнява всички преходи: `init`, `create`, `check`, `warmup`, `activate`, `cancel`, `discard`, `drain`, `close`, `adopt`, `archive` и `list`:
+
+- `init <isolated|operational>` създава ролите и регистъра и записва еднократно за какво е сървърът.
 
 - `create` проверява дати, 2-часов grid, липса на застъпване и начален баланс. Създава нова база от baseline. Повторно пускане върху непразна база отказва.
+- `warmup` допуска Monitor и SKIPPED, `cancel` връща недокоснат период в `PLANNED`, `discard` освобождава датите на неизползван период, `drain` спира scans след последния.
 - `activate` сменя активния ред в една транзакция. API чете активната база от този ред при всяка internal заявка, затова n8n не се променя. n8n не подава период.
 - `close` отказва при `QUEUED`, `PENDING`, `OPEN`, `AMBIGUOUS`, пауза, gap или незавършен job. Продължаването изисква записано решение на собственика; статусът и числата не се редактират.
+- `adopt` се вика от `db/restore_period.sh` само за проверено копие на архив. Нищо не се преизчислява. При отворени позиции е нужно записано решение.
 - `archive` прави dump, проверен restore и включва правата за архив.
+
+**Проверка преди промяна.** `create`, `warmup`, `activate`, `adopt` и `restore_period.sh` първо проверяват обявения вид на сървъра и `DATA_CLASS`, и при повторение:
+
+| Сървър | Условие | Нов период | Restore на архив |
+|---|---|---|---|
+| `isolated` | Връзка само през loopback и роля `crypto_backup` без login | Само `DATA_CLASS=test`, без production име | Разрешен без предварително доказателство, защото самият той го създава |
+| `operational` | `DATA_CLASS=real` | `create`: `guard.sh config`; `warmup` и `activate`: `guard.sh ready` | `guard.sh ready`; след авария `RESTORE_MODE=recovery` с `guard.sh config` |
+
+Недостъпен регистър, необявен сървър или противоречие спират командата преди първата промяна. Възстановен период винаги е `CLOSED`, затова нито един restore не пуска търговия.
+
+**Една операция за период.** Командата държи advisory lock за името от първата проверка до последната промяна в двете бази. Втората чака до 120 секунди и проверява статуса наново. При `kill -9` lock-ът се освобождава с края на последната изпълнявана заявка. Правата на API се изравняват със статуса в края на всяка команда; след `kill -9` това прави следващата команда за същия период.
+
+**Дати на възстановен период.** Аргументите трябва да съвпадат с `db/archived_periods.txt`. Началото и краят на scans се сравняват и с данните в самия архив: `schedule_origin` и `tech3_slots`. Краят на drain и `warmup_from` не се съдържат в архива и са миграционни настройки.
+
+**Повторен restore.** Копие се заменя само ако носи маркера на скрипта, същия архив и няма ред в регистъра. Регистрирана база никога не се изтрива: сравнява се с архива отново и се довършват само липсващите последни стъпки.
+
+**Кога се записват версиите.** Празно поле означава „още не е известно“, не „проверено“.
+
+| Поле | Записва се | Проверява се |
+|---|---|---|
+| `git_sha` | При `create` и `adopt`, от `GIT_SHA` | При release (M7-03) |
+| `strategy_version` | При `create`, по подразбиране `FIX` | При release; за възстановен период остава празно, стойността е в самите позиции |
+| `config_hash` | При `create` и `adopt`, от `paper_config` | При `check`, `warmup` и `activate` |
+| `archive_sha` | При `adopt` | При всеки повторен restore |
+| `workflows`, `images` | Още не се записват. Стойностите ще съществуват след фаза 4 и release (M7-03) | Преди старта в M7-04 |
+
+`PLANNED` с дати е план. Реално активиран е само период с ред `ACTIVE` в `period_log`.
 
 Балансът и позициите никога не се пренасят. Отказ между две стъпки оставя предишния статус и командата може да се повтори.
 
