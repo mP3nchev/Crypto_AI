@@ -127,3 +127,23 @@ PGDATABASE=crypto_restore /opt/backup/restore.sh latest /path/to/key crypto_func
 Първо A запис за hostname към сървъра. Когато той се вижда публично, задай `PUBLIC=true` и `PUBLIC_HOST=<hostname>` и пусни отново същия `compose.yaml`. По-рано Traefik би искал невъзможен сертификат. Връщане: `PUBLIC=false` и нов старт.
 
 Проверка отвън след това: `/` и `/api/v1/health` отговарят, `/internal/v1/ping` връща страницата или 404 от Dashboard, но не и API, а портовете 5432, 8081 и 18081 са затворени.
+
+## Периоди (подготвено във фаза 2, още не е внедрено)
+
+Командите се пускат от корена на репото с PostgreSQL 17 client и връзка на superuser. Всяка може да се повтори след прекъсване.
+
+| Стъпка | Команда |
+|---|---|
+| Роли и регистър | `db/period.sh init` |
+| Нова база за период | `db/period.sh create <име> <начало> <край на scans> <край на drain> [warmup]` |
+| Проверка без запис | `db/period.sh check <име>` |
+| Подготвителен Monitor | `db/period.sh warmup <име>`; при реални данни изисква `backup/guard.sh ready` |
+| Разрешаване на Scanner | `db/period.sh activate <име>`; само след Monitor с `OK` или `EMPTY`, най-късно 2 минути след началото |
+| Отказ преди първия scan | `db/period.sh cancel <име>` |
+| След последния scan | `db/period.sh drain <име>` |
+| Приключване | `db/period.sh close <име>`; при отворени позиции само с `--decision "причина"` |
+| Архив само за четене | `db/period.sh archive <име>` |
+
+Ако `close` бъде прекъснат принудително, повторете го: дотогава API може да няма право на запис.
+
+**Restore на TECH3.** Използва се изтегленото off-site копие: `db/restore_period.sh <комплект> <identity файл> <име> <начало> <край на scans> <край на drain> <warmup>`. Командата спира при първата разлика и може да се пусне отново. Не е изпълнявана с реален архив.
