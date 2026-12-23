@@ -71,13 +71,14 @@ export class Stack {
   async executions(kind) { return (await this.rest('GET', `/executions?limit=5&filter=${encodeURIComponent(JSON.stringify({ workflowId: this.ids[kind].id }))}`)).results; }
   on(kind) { const { id: w, versionId } = this.ids[kind]; return this.rest('POST', `/workflows/${w}/activate`, { versionId }); }
   off(kind) { return this.rest('POST', `/workflows/${this.ids[kind].id}/deactivate`, {}); }
-  // The real schedule: the clock stands three seconds before `at`, the workflows are published, the scheduler of n8n starts them.
+  // The real schedule: the workflows are published half a minute before `at`, however long that takes, then the clock goes to three
+  // seconds before it, and the scheduler of n8n starts them.
   // `db` is the time of the database during the run, `during` runs between the start and the end.
   async fire(kinds, at, { db = at + 8000, faults = [], wait = 60, during } = {}) {
-    const list = [kinds].flat(), known = new Set(); await this.faults(faults); await this.clock(db, at - 3000);
+    const list = [kinds].flat(), known = new Set(); await this.faults(faults); await this.clock(db, at - 30_000);
     for (const k of list) for (const x of await this.executions(k)) known.add(x.id);
-    await Promise.all(list.map((k) => this.on(k)));
     try {
+      await Promise.all(list.map((k) => this.on(k))); await this.clock(db, at - 3000);
       if (during) await during();
       const out = await Promise.all(list.map(async (k) => { const x = await until(`${k} at ${new Date(at).toISOString()}`, async () => (await this.executions(k)).find((e) => !known.has(e.id) && e.stoppedAt && !['running', 'waiting', 'new'].includes(e.status)), wait); return this.result(x.id); }));
       return Array.isArray(kinds) ? out : out[0];
