@@ -80,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore]
+        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
