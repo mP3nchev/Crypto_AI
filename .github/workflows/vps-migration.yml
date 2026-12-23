@@ -135,6 +135,23 @@ jobs:
       - run: npm install --no-save --prefix dashboard/e2e playwright@1.63.0 && npx --prefix dashboard/e2e playwright install --with-deps chromium
       - run: dashboard/e2e/run.sh ${{ matrix.suite }}
 
+  integration:
+    name: Scanner to Dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --prefix api
+      - run: |
+          docker build -q -f api/Dockerfile -t crypto-ai-api:dev .
+          docker build -q -f dashboard/Dockerfile -t crypto-ai-dashboard:dev .
+          docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: npm install --no-save --prefix dashboard/e2e playwright@1.63.0 && npx --prefix dashboard/e2e playwright install --with-deps chromium
+      - run: node --test --test-reporter=spec --test-timeout=900000 tests/integration/flow.test.mjs
+
   database:
     name: Database (${{ matrix.suite }})
     runs-on: ubuntu-latest
