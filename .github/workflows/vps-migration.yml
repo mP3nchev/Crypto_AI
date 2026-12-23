@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [contract, access, load]
+        suite: [contract, access, openapi, limits, load]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -102,7 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin]
+        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin, settle]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
