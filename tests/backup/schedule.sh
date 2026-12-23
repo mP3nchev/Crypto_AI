@@ -48,5 +48,6 @@ r1=$(grep -c '^refresh A' "$work/m/log"); sleep 3; gd /opt/backup/backup.sh | gr
 [[ "$(sha256sum < "$work/ro/rclone.conf")" == "$sum" ]]; pass 'the secret file did not change'
 gd bash -c 'rclone lsf g:crypto-ai/test -vv 2>&1' > "$work/direct.log" || true; grep -qi 'failed to save config' "$work/direct.log"; pass 'without the private copy rclone cannot store the new token (the reason for the copy)'
 gd bash -c '. /opt/backup/lib.sh; d=$(mktemp -d); rclone_session "$d"; rclone lsf g:crypto-ai/test -vv 2>&1' > "$work/copy.log"; [[ -z "$(grep -i 'failed to save config' "$work/copy.log" || true)" ]]; pass 'with the private copy it can'
-touch "$work/m/revoked"; sleep 3; expect UPLOAD 'revoked or expired refresh token' gd /opt/backup/backup.sh
+expect 'REASON TLS_CERTIFICATE' 'a certificate that nobody trusts' gd env -u RCLONE_CA_CERT /opt/backup/backup.sh
+touch "$work/m/revoked"; sleep 3; expect 'REASON ACCESS' 'revoked or expired refresh token' gd /opt/backup/backup.sh
 echo "ALL PASS $n"

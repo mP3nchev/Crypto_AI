@@ -45,16 +45,23 @@ rc() { rclone --retries 2 --low-level-retries 3 --contimeout 20s --timeout 5m "$
 upload() { # SHA256SUMS goes last: a set without it is incomplete. Every file is read back.
   local f a b
   for f in $(cd "$work" && ls -1 -- *.age) SHA256SUMS; do
-    rc copyto "$work/$f" "$remote/$stamp/$f" 2>/dev/null || return 1
-    a=$(sha256sum < "$work/$f"); b=$(rc cat "$remote/$stamp/$f" 2>/dev/null | sha256sum) || return 1
+    rc copyto "$work/$f" "$remote/$stamp/$f" 2>>"$private/err" || return 1
+    a=$(sha256sum < "$work/$f"); b=$(rc cat "$remote/$stamp/$f" 2>>"$private/err" | sha256sum) || return 1
     [[ "$a" == "$b" ]] || return 1
   done
+}
+reason() { # one word: the text of rclone may hold names and is not printed
+  if grep -qi 'x509\|certificate' "$1"; then echo TLS_CERTIFICATE
+  elif grep -qi 'invalid_grant\|invalid_client\|unauthorized\|token' "$1"; then echo ACCESS
+  elif grep -qi 'quota\|rateLimit\|storageQuota' "$1"; then echo QUOTA
+  elif grep -qi 'no such host\|dial tcp\|timeout\|connection re' "$1"; then echo NETWORK
+  elif [[ -s "$1" ]]; then echo OTHER; else echo READ_BACK_DIFFERS; fi 2>/dev/null
 }
 if ! upload; then
   rc purge "$remote/$stamp" >/dev/null 2>&1 || true
   # The local copy stays for the next attempt or a manual restore; only the newest eight are kept.
   ls -1 "$sets" | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort -r | tail -n +9 | while read -r s; do rm -rf "${sets:?}/$s"; done
-  write_status UPLOAD "$now" "$off"; echo 'ERROR UPLOAD' >&2; exit 1
+  write_status UPLOAD "$now" "$off"; echo 'ERROR UPLOAD' >&2; echo "REASON $(reason "$private/err")" >&2; exit 1
 fi
 { cat "$STATE_DIR/proofs" 2>/dev/null || true; echo "$proof"; } | tail -n 5000 > "$STATE_DIR/.proofs"; mv "$STATE_DIR/.proofs" "$STATE_DIR/proofs"
 ok=$now; off=$now; write_status '' "$ok" "$off"
