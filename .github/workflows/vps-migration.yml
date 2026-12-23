@@ -46,3 +46,16 @@ jobs:
         with:
           node-version: 22
       - run: node n8n/tools/check.mjs
+
+  backup:
+    name: Archive, backup and restore with synthetic data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [archive, service]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: bash tests/backup/${{ matrix.suite }}.sh crypto-ai-backup:dev
