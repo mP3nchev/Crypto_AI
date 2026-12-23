@@ -90,13 +90,13 @@ SHA на самата документация е SHA на commit-а, преда
 
 | ID | Задача | Зависи от | Статус |
 |---|---|---|---|
-| M3-01 | Договор и skeleton: два порта, config от files, health | M2-04, M2-05, M2-06 | `NOT STARTED` |
-| M3-02 | Internal routes с raw JSON passthrough и bearer auth | M3-01 | `NOT STARTED` |
-| M3-03 | Обработка на SQL грешки, timeouts, pool и `/healthz` | M3-02, M1-07 (синтетични статуси за изолирания тест, реалното доказателство остава отворено) | `NOT STARTED` |
-| M3-04 | Login, session, logout и rate limit | M3-01 | `NOT STARTED` |
-| M3-05 | Report, skipped и periods routes | M3-04 | `NOT STARTED` |
-| M3-06 | Container и сигурност | M3-01, M1-05 | `NOT STARTED` |
-| M3-07 | Contract, precision и товарни тестове | M3-02, M3-03, M3-04, M3-05, M3-06 | `NOT STARTED` |
+| M3-01 | Договор и skeleton: два порта, config от files, health | M2-04, M2-05, M2-06 | `IN REVIEW` |
+| M3-02 | Internal routes с raw JSON passthrough и bearer auth | M3-01 | `IN REVIEW` |
+| M3-03 | Обработка на SQL грешки, timeouts, pool и `/healthz` | M3-02, M1-07 (синтетични статуси за изолирания тест, реалното доказателство остава отворено) | `IN REVIEW` |
+| M3-04 | Login, session, logout и rate limit | M3-01 | `IN REVIEW` |
+| M3-05 | Report, skipped и periods routes | M3-04 | `IN REVIEW` |
+| M3-06 | Container и сигурност | M3-01, M1-05 | `IN REVIEW` |
+| M3-07 | Contract, precision и товарни тестове | M3-02, M3-03, M3-04, M3-05, M3-06 | `IN REVIEW` |
 
 ### Фаза 4: n8n и SKIPPED
 
@@ -233,3 +233,4 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | 23.12.2026 | Сесия 02: корекции F01-01–F01-05 в изпълнимата им част, шест архивни tags, M2-01–M2-07 и M2-09, синтетична репетиция на M2-08. [Отчет](docs/vps-migration/PHASE_2_REPORT.md). Без merge и без промени по работещите системи. |
 | 23.12.2026 | [Одит A2](docs/vps-migration/AUDIT_A2.md) върху `d05ad7b` с пет констатации. Разрешени са корекциите и изолираната разработка на Етап 3 по раздел 8. Без merge и deployment. |
 | 23.12.2026 | Корекции F2-01–F2-05 в клон `opus/a2-fixes-stage3`, само със синтетични данни. [Отчет](docs/vps-migration/A2_REMEDIATION.md). A2 остава отворен. |
+| 23.12.2026 | Фаза 3 в същия клон, след изрично одобрение на собственика в сесията. Само изолирана среда. [Отчет](docs/vps-migration/PHASE_3_REPORT.md). Няма deployment и merge. |

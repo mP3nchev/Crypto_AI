@@ -137,13 +137,13 @@ Views: 8 в `crypto_*` (запазват се) и 5 в `public` (архив). Tr
 
 | Операция | Повторение със същия вход | Различен вход | Загубен отговор след commit | Допустима промяна при повторение |
 |---|---|---|---|---|
-| `start` (register) | Същият owner: `CLAIMED` и съществуващото състояние. Друг owner до 12 мин: `SKIPPED_LOCKED`. Завършен цикъл: статус `ARCHIVED` в `claim` и затворен отчет, без нов цикъл. | Грешен slot: `OUTSIDE_SLOT`. Над 45 мин: `MISSED`. Без скорошен monitor: `MONITOR_DELAYED`. Пауза, gap или unresolved: `MONITOR_BLOCKED`. | Както при същия вход | Само heartbeat на lease |
+| `start` (register) | Същият owner: `CLAIMED` и съществуващото състояние. Друг owner до 12 мин: `SKIPPED_LOCKED`. Завършен цикъл: статус `ARCHIVED` в `claim` и затворен отчет, без нов цикъл. | Грешен slot: `OUTSIDE_SLOT`. Над 45 мин: `MISSED`. Без скорошен monitor: `MONITOR_DELAYED`. Пауза, gap или unresolved: `MONITOR_BLOCKED`. | Както при същия вход | Heartbeat на lease и един ред за всеки owner в `crypto_b7.calls` (брояч на заявките) |
 | `select` | Същата selection | `{"status":"CONFLICT"}`; други символи: грешка `TECH_UNIVERSE` | Същата selection | Няма; при различен вход един ред в `conflicts` |
 | `batch` | Същият `candidates`. Hash не включва `received_at`, `requests` и `retries`. | `CONFLICT_INPUT` или `CONFLICT_CANDLE`: за `PENDING` символ става `INVALID_DATA`, за `READY` връща `CONFLICT` | Същият `candidates` | Няма нови резултати или свещи; при различен вход ред в `conflicts` |
 | `done` | Същите редове | Не е приложимо, само чете | Повтаря се свободно | Няма |
 | `stage` | `STAGED` със същия брой | Целият цикъл става `FAILED` с причина `CONFLICT` | `STAGED`, без втори сигнал | Няма нов сигнал или позиция |
 | `confirm` | Затвореният отчет | След завършване: `{"status":"FAILED","reason":"CONFLICT"}`, без промяна в базата | Затвореният отчет | Няма втори запис на позиции |
-| `receipts` | Същите сигнали | Непознат цикъл: празен списък | Повтаря се свободно | Няма |
+| `receipts` | Същите сигнали | Непознат цикъл: `{"signals": []}`; неправилен ключ: грешка `BAD_ID` | Повтаря се свободно | Няма |
 | `paper_get_monitor_targets` | `DUPLICATE_SLOT` със същия job и `skip` | Извън HH:05–HH:20: грешка `OUTSIDE_MONITOR_SLOT` | `DUPLICATE_SLOT`. Job остава незавършен, а следващият час продължава от cursor. | Няма втори job за slot |
 | `paper_ingest_candles` | Записаният receipt | Същият `seq`: грешка `DIFFERENT_RETRY`. Нова страница в затворен job: `CLOSED_JOB`. Невалиден `seq`: `INVALID_PAGE`. | Записаният receipt | Няма |
 | `paper_evaluate_positions` | Записаният резултат | Липсваща страница: `INCOMPLETE`. Зает lock: `SKIPPED_LOCKED`. Job над 3 часа: `STALE_JOB`. | Записаният резултат | Няма второ начисляване |
@@ -238,7 +238,7 @@ DDL на част от legacy `public` таблиците липсва в Git. �
 
 - Официален image `postgres:17`, фиксиран с digest. Без публикуван порт.
 - Инициализация с UTF-8, ICU `en-US` и `TimeZone=UTC`, както е източникът.
-- Бази: `crypto_app` за сесии, регистър на периодите и статус на backup, `crypto_<period>` за всеки период и `crypto_tech3_2026_12` като архив с `default_transaction_read_only=on`.
+- Бази: `crypto_app` за сесии и регистър на периодите, `crypto_<period>` за всеки период и `crypto_tech3_2026_12` като архив с `default_transaction_read_only=on`.
 - `crypto_owner` притежава обектите и се използва само за миграции и backup. Приложните роли са описани в раздел 5.4. `statement_timeout` е 55 s, под 60 s timeout на n8n.
 - Baseline: `db/baseline/001_crypto.sql`, генериран от Git сборката, не от ръчно преписване. `002_ops.sql` добавя `ops.period` и `ops.migrations`. `003_api.sql` добавя wrappers и права. Промените след това са номерирани файлове, записани в `ops.migrations`.
 - `db/period.sql` приема начало, край на scans и край на drain, записва `schedule_origin` и slot view, задава `warmup_from` и проверява броя slots според датите.
@@ -362,6 +362,14 @@ Traefik насочва единствено порт 8080. Така вътреш
 
 **Грешки.** n8n очаква `statusCode === 200` и чете `body.message`. API запазва този договор: SQL грешка връща не-200 с `{code, message}`. `42501` → 403, `P0001` и невалиден вход → 400, прекъсната база → 503, останалите → 500. Бизнес статуси като `SKIPPED_LOCKED` остават 200, както досега. Прокси грешките не изтичат към Dashboard с SQL детайли.
 
+Без жив период вътрешните routes връщат 409 `NO_LIVE_PERIOD`. Ограничение на тялото: 2 MiB, а за `skip/finish` 8 MiB; по-голямо дава 413. На 8080 грешките са само общи кодове. Пълният договор е в `api/openapi.yaml`.
+
+**Период.** API чете `crypto_app.live()` при всяка вътрешна заявка, затова смяна на период не изисква рестарт. `GET /internal/v1/period` връща датите от базата на периода и статуса от регистъра. `scan_allowed` е `true` само при `ACTIVE` и в границите на scans. Dashboard избира период по име от регистъра, никога по име на база.
+
+**Връзки.** До 5 за `crypto_api` и до 5 за `crypto_report`: една към `crypto_app` и четири към периоди. `skip/finish` се изпълнява един по един.
+
+**Backup.** Услугата `backup` записва само статуса си в общ малък volume. API го чете и няма достъп до архивите.
+
 **Retry.** API сам не повтаря записи. Повторението остава в n8n и в идемпотентността на SQL.
 
 ### 6.2 Login
@@ -369,8 +377,9 @@ Traefik насочва единствено порт 8080. Така вътреш
 - Един потребител. Username и `scrypt` hash са в secret файл. Скрипт за hash се изпълнява локално от собственика. Няма регистрация, роли, 2FA и forgot password.
 - Случаен 256-битов session token. В `crypto_app.sessions` се пази само SHA-256 на token-а.
 - Cookie `__Host-crypto_session`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`. Изтичане след 12 часа неактивност и най-много 7 дни.
-- `Origin` проверка за `POST`. До 5 неуспешни опита за 15 минути за IP и общ лимит. Еднакъв отговор и време при грешно име и грешна парола.
-- Реалният IP се приема от `X-Forwarded-For` само когато заявката идва от Traefik.
+- `Origin` проверка за `POST`. До 5 неуспешни опита за 15 минути за IP (за IPv6 на мрежа /64) и общо 50. Броячът е в паметта на единствения процес. При масова атака общият лимит временно спира и нов вход на собственика; отворените сесии продължават. Еднакъв отговор и време при грешно име и грешна парола.
+- Реалният IP е последният адрес в `X-Forwarded-For` и се приема само когато заявката идва от gateway на мрежата `edge`. Traefik работи в мрежата на сървъра, затова заявките му идват оттам.
+- Сесията е вързана към hash на login файла. Нова парола прекратява всички стари сесии.
 
 ## 7. n8n
 
