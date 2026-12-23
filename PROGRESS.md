@@ -65,7 +65,7 @@ SHA на самата документация е SHA на commit-а, преда
 |---|---|---|---|
 | M1-01 | Преглед на ресурси, firewall, SSH, backups и свободни имена | M0-02 | `DONE` |
 | M1-02 | Установяване на вътрешен път от n8n към API | M1-01 | `DONE` |
-| M1-03 | `deploy/compose.yaml`, `compose.tls.yaml`, `env.example`, `RUNBOOK.md` | M1-01 | `DONE` |
+| M1-03 | `deploy/compose.yaml`, `env.example`, `RUNBOOK.md` | M1-01 | `DONE` |
 | M1-04 | Hostname за func среда, Traefik labels и TLS | M1-03, M1-05, Q3 | `BLOCKED`: DNS запис; hostname е свободен, конфигурацията е готова |
 | M1-05 | CI build на `api`, `dashboard` и `backup` към GHCR | M0-02 | `DONE` |
 | M1-06 | Secrets и PostgreSQL в func среда | M1-03, M1-05 | `DONE` |

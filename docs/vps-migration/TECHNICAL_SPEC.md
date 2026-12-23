@@ -414,7 +414,6 @@ Schedule 10 * * * * → Period → skip/begin (slot HH:10)
 ```text
 deploy/
   compose.yaml           postgres, api, dashboard, backup
-  compose.tls.yaml       Traefik labels, добавя се след DNS запис
   env.example            променливи; един файл за всяка среда, без secrets
   RUNBOOK.md
 /opt/crypto-ai/<env>/secrets/  генерира се при първия старт, mode 0400, извън Git
