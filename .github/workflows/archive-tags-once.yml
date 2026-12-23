@@ -1,0 +1,19 @@
+# One-off (M0-02): creates the six annotated archive tags and is removed in the next commit.
+name: archive-tags-once
+on:
+  push:
+    branches: [migration/phase-2-postgresql]
+    paths: [.github/workflows/archive-tags-once.yml]
+permissions: {}
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: bash tests/ops/archive_tags.sh
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: bash scripts/ops/archive_tags.sh create
