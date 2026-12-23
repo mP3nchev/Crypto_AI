@@ -74,7 +74,7 @@ test('real jobs with full pages, with reports, logins and refused bodies at the 
   const replay = async () => { for (const c of calls.splice(0)) assert.equal(await direct(c.at, c.f, c.body), c.text, c.f); };
   await quiet(T0, false); await quiet(T0 + H, false); for (const n of [2, 4, 6]) await quiet(T0 + n * H, true);
   let jobs = 0, full = 0, days = 0;
-  for (let day = 1; day <= 12 && Date.now() - began < 25_000; day++) {
+  for (let day = 1; day <= 12 && (jobs < 6 || full < 6 || Date.now() - began < 25_000); day++) { // on a slow computer longer, never less than what is asked for below
     days++;
     const h = T0 + (day * 24 - 1) * H; // 13:00, 17 hours after the last job
     await now(h + 308_000);

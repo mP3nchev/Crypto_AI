@@ -14,7 +14,7 @@ one() {
     -e POSTGRES_INITDB_ARGS='--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8 --encoding=UTF8' --entrypoint docker-entrypoint.sh "$img" postgres -c timezone=UTC -c fsync=off -c max_connections=20 -c listen_addresses='*' >/dev/null
   for i in $(seq 120); do docker exec "$c" psql -Xqc 'select 1' >/dev/null 2>&1 && break; [[ $i != 120 ]] || { docker logs "$c"; return 1; }; sleep 0.5; done
   docker exec "$c" bash api/test/setup.sh "$s" || return 1
-  TEST_DB_PORT=$port TEST_CONTAINER=$c node --test --test-reporter=spec --test-timeout=60000 "api/test/$s.test.ts"
+  TEST_DB_PORT=$port TEST_CONTAINER=$c node --test --test-reporter=spec --test-timeout=$([[ $s == load ]] && echo 180000 || echo 60000) "api/test/$s.test.ts"
 }
 declare -A pid; for s in "${suites[@]}"; do one "$s" > "$tmp/$s" 2>&1 & pid[$s]=$!; done
 bad=0; for s in "${suites[@]}"; do wait "${pid[$s]}" || bad=1; echo "== $s"; cat "$tmp/$s"; grep -q '^ℹ pass [1-9]' "$tmp/$s" && grep -q '^ℹ skipped 0' "$tmp/$s" || bad=1; done
