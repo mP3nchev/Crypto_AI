@@ -2,6 +2,7 @@
 # Must stay under 8192 characters (limit of the Hostinger Docker Manager).
 x-common: &common
   restart: unless-stopped
+  init: true
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
