@@ -1,0 +1,61 @@
+# Migration checks. A separate file, because batch8/SHA256SUMS pins paper-trading.yml.
+# Throwaway PostgreSQL only: never touches Supabase, n8n or the VPS.
+name: vps-migration
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  live-sql:
+    name: Batch 9, Batch 10 and A1 on PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5517
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: b8_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts alasql@4.23.5
+      # Host networking, because batch9/restore.sql accepts only a server at 127.0.0.1.
+      - name: Start PostgreSQL 17
+        run: |
+          docker run -d --name pg17 --network host -e PGPORT -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_INITDB_ARGS="--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8" \
+            postgres@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+          for i in $(seq 60); do psql -Xqd postgres -c 'select 1' >/dev/null 2>&1 && exit 0; sleep 1; done
+          docker logs pg17; exit 1
+      - name: Build equals live, strict suites and broken-assert tests
+        run: bash scripts/ci/check_live_sql.sh
+
+  n8n-archive:
+    name: n8n archive, base and allowed changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node n8n/tools/check.mjs
+
+  backup:
+    name: Archive, backup and restore with synthetic data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [archive, service]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: bash tests/backup/${{ matrix.suite }}.sh crypto-ai-backup:dev

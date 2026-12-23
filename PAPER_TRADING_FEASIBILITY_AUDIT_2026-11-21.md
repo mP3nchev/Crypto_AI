@@ -1,3 +1,5 @@
+> **LEGACY.** Документът описва по-стара версия и не отговаря на работещата система. Актуалното състояние е в [README](README.md). Причината е в [docs/LEGACY.md](docs/LEGACY.md).
+
 # Одит и оценка на приложимостта: Paper Trading и Performance Dashboard
 
 **Обект:** Crypto Signal System (N8N Cloud + Supabase + Binance + TAAPI + Telegram)

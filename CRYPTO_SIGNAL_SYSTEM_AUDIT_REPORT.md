@@ -1,3 +1,5 @@
+> **LEGACY.** Документът описва по-стара версия и не отговаря на работещата система. Актуалното състояние е в [README](README.md). Причината е в [docs/LEGACY.md](docs/LEGACY.md).
+
 # CRYPTO SIGNAL SYSTEM — AUDIT REPORT
 ## Revision: PR #6 + PR #7 merged (2026-05-12)
 ## Audit Date: 2026-05-11 | Last Updated: 2026-05-12

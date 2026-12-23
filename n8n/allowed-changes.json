@@ -1,0 +1,19 @@
+{
+ "comment": "The only nodes that the Phase 4 working copies may change, against n8n/base. Everything else must stay identical.",
+ "scanner": {
+  "changed": {
+   "B2 Register": ["parameters", "credentials"], "B2 Store selection": ["parameters", "credentials"], "B2 Store batch": ["parameters", "credentials"],
+   "B2 Fetch cycle": ["parameters", "credentials"], "B2 Finish": ["parameters", "credentials"], "B4 Store signals": ["parameters", "credentials"],
+   "B4 Verify GET": ["parameters", "credentials"], "B2 Mode": ["parameters"]
+  },
+  "added": ["Config", "Period"],
+  "connections": ["B7 Scan UTC", "When clicking ‘Execute workflow’", "Config", "Period"]
+ },
+ "monitor": {
+  "changed": {
+   "B5 Targets": ["parameters", "credentials"], "B5 Ingest": ["parameters", "credentials"], "B5 Evaluate": ["parameters", "credentials"], "B5 Mode": ["parameters"]
+  },
+  "added": ["Config", "Period"],
+  "connections": ["B5 HH05 UTC", "B5 Manual", "Config", "Period"]
+ }
+}
