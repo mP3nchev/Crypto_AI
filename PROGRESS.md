@@ -1,6 +1,6 @@
 # Crypto AI: PROGRESS
 
-> **CHANGES REQUIRED · [Одит на Етап 3 и повторен A2](docs/vps-migration/AUDIT_PHASE_3.md).** Разрешени са F3-01–F3-05 и Етапи 4–5 само в изолирана среда. Виж раздел 8. Без merge и deployment.
+> **СТОП ПРЕДИ ЕТАП 6 · чака независим одит.** F3-01–F3-05 и Етапи 4–5 са `IN REVIEW`: [корекции](docs/vps-migration/PHASE_3_REMEDIATION.md), [Етап 4](docs/vps-migration/PHASE_4_REPORT.md), [Етап 5 и обща проверка](docs/vps-migration/PHASE_5_REPORT.md). Без merge и deployment.
 
 Последно обновяване: 23.12.2026 г.
 
@@ -11,7 +11,7 @@
 | Анализ и проектиране | Коригирани след A1 |
 | Независим одит A1 | Приети са [документните корекции](docs/vps-migration/A1_REMEDIATION.md). POST-01 остава след TECH3. |
 | Независим одит A2 | [Първи одит](docs/vps-migration/AUDIT_A2.md) · [Повторен преглед](docs/vps-migration/AUDIT_PHASE_3.md). F2-01–03 и F2-05 са приети в изолирания обхват. Остават F2-04 чрез F3-03 и реален M2-08. |
-| Имплементация | Фази 0 и 1: 11 `DONE`, 2 `PARTIAL`, 1 `BLOCKED`. Фаза 2: 8 `IN REVIEW`, 1 `BLOCKED`. Фаза 3: 7 `IN REVIEW` до корекциите и повторния преглед. Общо 11 от 63 завършени. [Прегледът е извършен. Остават корекции и оперативни проверки.](docs/vps-migration/AUDIT_PHASE_0_1.md) [Отчет](docs/vps-migration/NIGHT_SESSION_01.md) |
+| Имплементация | Фази 0 и 1: 11 `DONE`, 2 `PARTIAL`, 1 `BLOCKED`. Фаза 2: 8 `IN REVIEW`, 1 `BLOCKED`. Фаза 3: 7 `IN REVIEW`. Фаза 4: 6 `IN REVIEW`, 1 `BLOCKED`. Фаза 5: 4 `IN REVIEW`. Общо 11 от 63 завършени. [Прегледът е извършен. Остават корекции и оперативни проверки.](docs/vps-migration/AUDIT_PHASE_0_1.md) [Отчет](docs/vps-migration/NIGHT_SESSION_01.md) |
 | Функционална среда | `crypto-ai-func` работи на VPS с PostgreSQL 17 и временни заместители на API и Dashboard. Публичният адрес показва само временната страница. Няма реални данни. |
 | TECH3 forward test | Работи на старата система. Край на scans: 16.01.2027 16:00 UTC. Край на drain и SKIPPED: 20.01.2027 16:00 UTC. |
 | Промени по работещи системи | Няма. Новата среда е отделен Docker проект. |
@@ -247,3 +247,4 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | 23.12.2026 | Корекции F3-01–F3-05 в клон `opus/f3-fixes-stage4-5`, код до `a882dea`. [Отчет](docs/vps-migration/PHASE_3_REMEDIATION.md). Следва Етап 4. |
 | 23.12.2026 | Етап 4: копия на Monitor и Scanner и нов SKIPPED, проверени в локален n8n 3.4.4. [Отчет](docs/vps-migration/PHASE_4_REPORT.md). Нищо не е импортирано на сървъра. |
 | 23.12.2026 | Етап 5: Dashboard без Supabase, с избор на период, проверен в истински браузър. [Отчет](docs/vps-migration/PHASE_5_REPORT.md). Няма deployment. |
+| 23.12.2026 | Обща синтетична проверка от Scanner до Dashboard. Работата спира преди Етап 6 и чака одит. |
