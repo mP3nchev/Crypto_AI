@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests of the API against a real PostgreSQL 17 with the real migrations. Needs Docker, Node 22 and `npm ci` in api/.
-#   api/test/run.sh [contract|access|load ...]     default: all, each with its own server, in parallel
+#   api/test/run.sh [contract|access|openapi|limits|load ...]     default: all, each with its own server, in parallel
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
-suites=("$@"); [[ $# -gt 0 ]] || suites=(contract access load)
+suites=("$@"); [[ $# -gt 0 ]] || suites=(contract access openapi limits load)
 img=${TEST_IMAGE:-crypto-ai-backup:dev}; tmp=$(mktemp -d); id=apit$$
 trap 'for s in "${suites[@]}"; do docker rm -f "$id-$s" >/dev/null 2>&1 || true; done; rm -rf "$tmp"' EXIT
 docker image inspect "$img" >/dev/null 2>&1 || docker build -q -f deploy/backup/Dockerfile -t "$img" . >/dev/null

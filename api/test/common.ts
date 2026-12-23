@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes, scryptSync } from 'node:crypto';
 import pg from 'pg';
+import { differs } from './openapi.ts';
 
 pg.types.setTypeParser(20, String);
 export const dir = mkdtempSync(join(tmpdir(), 'api-test-'));
@@ -24,7 +25,7 @@ export type Server = { inside: number; outside: number; process: ChildProcess; o
 const free = () => new Promise<number>((ok) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)); }); });
 export async function start(env: Record<string, string | undefined> = environment()): Promise<Server> {
   const inside = await free(), outside = await free();
-  const child = spawn(process.execPath, ['--max-old-space-size=96', join(import.meta.dirname, '../dist/main.js')], { env: { ...env, MALLOC_MMAP_THRESHOLD_: '131072' /* give large blocks back, as the C library of the image does */, INTERNAL_PORT: `${inside}`, PUBLIC_PORT: `${outside}` } });
+  const child = spawn(process.execPath, ['--max-old-space-size=96', '--max-semi-space-size=4', join(import.meta.dirname, '../dist/main.js')], { env: { ...env, MALLOC_MMAP_THRESHOLD_: '131072' /* give large blocks back, as the C library of the image does */, INTERNAL_PORT: `${inside}`, PUBLIC_PORT: `${outside}` } });
   let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   let over = false; child.once('exit', () => { over = true; });
   const ended = new Promise<number | null>((ok) => child.once('exit', (code) => ok(code)));
@@ -38,11 +39,16 @@ export type Answer = { status: number; text: string; headers: http.IncomingHttpH
 export function send(port: number, method: string, path: string, body?: string | Buffer, headers: Record<string, string> = {}): Promise<Answer> {
   return new Promise((ok, fail) => {
     const req = http.request({ host: '127.0.0.1', port, method, path, agent: false, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json', 'content-length': `${Buffer.byteLength(body)}` }), ...headers } }, (res) => {
-      const parts: Buffer[] = []; res.on('data', (d) => parts.push(d)).on('end', () => ok({ status: res.statusCode!, text: Buffer.concat(parts).toString(), headers: res.headers })).on('error', fail);
+      const parts: Buffer[] = []; res.on('data', (d) => parts.push(d)).on('end', () => {
+        const a = { status: res.statusCode!, text: Buffer.concat(parts).toString(), headers: res.headers }, wrong = differs(method, path, a);
+        if (wrong.length) fail(Error(`openapi.yaml: ${wrong.join('; ')}`)); else ok(a);
+      }).on('error', fail);
     });
     req.on('error', fail); req.end(body);
   });
 }
+// Announces a body of this length and sends only its beginning: the server refuses it by the length and closes, so writing the rest would fail.
+export const announce = (port: number, path: string, length: number, headers: Record<string, string>) => send(port, 'POST', path, '{"p":"xxxx', { ...headers, 'content-length': `${length}` });
 export const bearer = { authorization: `Bearer ${TOKEN}` };
 export const n8n = (s: Server, route: string, body: string | Buffer) => route === 'receipts'
   ? send(s.inside, 'GET', `/internal/v1/receipts?cycle_key=${encodeURIComponent(body.toString())}`, undefined, bearer) : send(s.inside, 'POST', `/internal/v1/${route}`, body, bearer);

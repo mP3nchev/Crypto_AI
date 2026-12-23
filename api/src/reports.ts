@@ -12,6 +12,7 @@ const REPORT = `select api.report(coalesce($1,'b4'),$2,$3,$4,$5::date,$6::date,c
 
 export function publicApp(c: Config, db: Database, log: (line: object) => void): FastifyInstance {
   const app = server('public', { bodyLimit: 4096, trustedProxy: c.trustedProxy, sqlDetails: false, log });
+  app.removeContentTypeParser('text/plain'); // JSON only; anything else is 415
   app.addHook('onRequest', async (req) => {
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== c.origin) throw problem(403, 'WRONG_ORIGIN');
   });
