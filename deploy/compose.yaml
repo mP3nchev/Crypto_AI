@@ -53,10 +53,9 @@ services:
     depends_on: {roles: {condition: service_completed_successfully}}
     environment: {INSTANCE: "${INSTANCE:?}", DB_HOST: postgres, TOKEN_FILE: /secrets/internal_token}
     volumes: ["${SECRETS_DIR}/api:/secrets:ro"]
-    networks:
-      db:
-      edge:
-      n8n: {aliases: ["${API_ALIAS:?}"]}
+    networks: [db, edge]
+    # The internal API is bound only to the Docker bridge address: n8n reaches it, the internet cannot. The token guards it.
+    ports: ["${INTERNAL_BIND:?}:8081"]
     healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8081/healthz"], interval: 30s, timeout: 5s, retries: 3, start_period: 10s}
     mem_limit: 192m
     cpus: 0.5
@@ -92,7 +91,6 @@ services:
 networks:
   db: {internal: true}
   edge: {}
-  n8n: {external: true, name: "${N8N_NETWORK:?}"}
 volumes:
   pg: {name: "crypto_pg17_${INSTANCE}"}
   state: {name: "crypto_backup_${INSTANCE}"}
