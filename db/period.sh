@@ -58,11 +58,12 @@ quiet() { # calls that began before the fence have to end before anything is cou
   for _ in $(seq 60); do [[ "$(p <<<"select count(*) from pg_stat_activity where datname=current_database() and usename='crypto_api' and state<>'idle'")" == 0 ]] && return; sleep 1; done; die API_STILL_WRITING; }
 
 # However a command ends, the rights of the API match the status. After kill -9 the next command of the period does it.
+# Exit code 5: the command itself succeeded, but the rights were not brought in line. Repeating it is safe. An earlier error keeps its code.
 settle() {
-  (lock_held "$name") || return; local st; st=$(status) || { echo "ERROR the register cannot be read: repeat the command" >&2; return; }
-  case $st in WARMUP|ACTIVE|DRAINING) fence grant ;; PLANNED|CLOSED) fence revoke ;; *) true ;; esac || echo "ERROR the rights of the API were not set: repeat the command" >&2
+  (lock_held "$name") || return 5; local st; st=$(status) && [[ -n "$st" ]] || { echo "ERROR REGISTER_NOT_READ the rights of the API are unknown: repeat the command" >&2; return 5; }
+  case $st in WARMUP|ACTIVE|DRAINING) fence grant ;; PLANNED|CLOSED) fence revoke ;; *) true ;; esac || { echo "ERROR RIGHTS_NOT_SET status $st, but the rights of the API do not match it: repeat the command" >&2; return 5; }
 }
-settled() { trap 'rc=$?; settle; exit $rc' EXIT; }
+settled() { trap 'rc=$?; settle || { [[ $rc != 0 ]] || rc=5; }; exit $rc' EXIT; }
 moved() { lock_held "$name"; move "$@"; }
 
 case $cmd in
