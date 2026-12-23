@@ -25,7 +25,7 @@ export type Server = { inside: number; outside: number; process: ChildProcess; o
 const free = () => new Promise<number>((ok) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)); }); });
 export async function start(env: Record<string, string | undefined> = environment()): Promise<Server> {
   const inside = await free(), outside = await free();
-  const child = spawn(process.execPath, ['--max-old-space-size=96', '--max-semi-space-size=4', join(import.meta.dirname, '../dist/main.js')], { env: { ...env, MALLOC_MMAP_THRESHOLD_: '131072' /* give large blocks back, as the C library of the image does */, INTERNAL_PORT: `${inside}`, PUBLIC_PORT: `${outside}` } });
+  const child = spawn(process.execPath, ['--max-old-space-size=96', '--max-semi-space-size=4', '--expose-gc', join(import.meta.dirname, '../dist/main.js')], { env: { ...env, MALLOC_MMAP_THRESHOLD_: '131072' /* give large blocks back, as the C library of the image does */, INTERNAL_PORT: `${inside}`, PUBLIC_PORT: `${outside}` } });
   let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   let over = false; child.once('exit', () => { over = true; });
   const ended = new Promise<number | null>((ok) => child.once('exit', (code) => ok(code)));

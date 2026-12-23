@@ -15,4 +15,4 @@ COPY --from=build /app/dist ./dist
 COPY api/tools ./tools
 USER 1000:1000
 EXPOSE 8080 8081
-CMD ["node", "--max-old-space-size=96", "--max-semi-space-size=4", "dist/main.js"]
+CMD ["node", "--max-old-space-size=96", "--max-semi-space-size=4", "--expose-gc", "dist/main.js"]

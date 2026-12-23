@@ -31,6 +31,14 @@ export function internalApp(c: Config, db: Database, log: (line: object) => void
     return out;
   });
 
+  // On its way to PostgreSQL a body is copied three times outside the heap, and V8 does not hurry to collect what is outside the heap.
+  // So after every 4 MB of bodies the finished copies are given back at once. Real traffic reaches that a few times a day.
+  let used = 0;
+  app.addHook('onResponse', async (req) => {
+    if (Buffer.isBuffer(req.body)) { used += req.body.length; req.body = undefined; }
+    if (used >= LIMIT.finish / 2) { used = 0; globalThis.gc?.(); }
+  });
+
   // Asked for every request: n8n never names a period, and a change of period needs no restart.
   const live = async (): Promise<Live> => {
     const row = await db.register('select crypto_app.live()::text');
