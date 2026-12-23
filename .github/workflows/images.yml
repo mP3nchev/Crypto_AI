@@ -14,13 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {name: api, file: deploy/placeholder/api.Dockerfile}
           - {name: dashboard, file: deploy/placeholder/dashboard.Dockerfile}
           - {name: backup, file: deploy/backup/Dockerfile}
     env:
-      IMAGE: ghcr.io/mp3nchev/crypto-ai-${{ matrix.name }}
+      IMAGE: ghcr.io/mp3nchev/crypto_ai/${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
       - name: Build
