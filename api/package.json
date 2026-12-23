@@ -1,0 +1,23 @@
+{
+  "name": "crypto-ai-api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc",
+    "test": "test/run.sh"
+  },
+  "dependencies": {
+    "fastify": "5.12.10",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
+  }
+}
