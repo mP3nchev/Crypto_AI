@@ -2,7 +2,7 @@
 # M2-06 and M2-07: life of a period and the first scan of a clean database.
 . "$(dirname "$0")/common.sh"
 P=db/period.sh; status() { q -d crypto_app -c "select status from crypto_app.periods where name='$1'"; }
-$P init >/dev/null; eq 'init can be repeated' "$($P init)" 'OK applied=0 total=1'
+$P init isolated >/dev/null; eq 'init can be repeated' "$($P init)" 'OK applied=0 total=3'
 # Dates relative to now, because the register uses the clock of the database.
 g=$(( $(date +%s) / 7200 * 7200 )); t() { date -u -d "@$((g + $1 * 3600))" +%FT%TZ; }
 

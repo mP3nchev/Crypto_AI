@@ -3,9 +3,9 @@ name: images
 on:
   push:
     branches: [migration/vps, "migration/phase-*"]
-    paths: [backup/**, deploy/**, .dockerignore, .github/workflows/images.yml]
+    paths: [api/**, backup/**, deploy/**, .dockerignore, .github/workflows/images.yml]
   pull_request:
-    paths: [backup/**, deploy/**, .dockerignore, .github/workflows/images.yml]
+    paths: [api/**, backup/**, deploy/**, .dockerignore, .github/workflows/images.yml]
 permissions:
   contents: read
   packages: write
@@ -18,7 +18,7 @@ jobs:
       max-parallel: 1 # the registry refuses parallel creation of new packages
       matrix:
         include:
-          - {name: api, file: deploy/placeholder/api.Dockerfile}
+          - {name: api, file: api/Dockerfile}
           - {name: dashboard, file: deploy/placeholder/dashboard.Dockerfile}
           - {name: backup, file: deploy/backup/Dockerfile}
     env:
@@ -32,6 +32,9 @@ jobs:
           --label org.opencontainers.image.revision=$GITHUB_SHA .
       - name: No secret-like content in the added layers
         run: bash scripts/ci/check_image.sh "$IMAGE:$GITHUB_SHA"
+      - name: The API refuses to start without its secrets
+        if: matrix.name == 'api'
+        run: docker run --rm "$IMAGE:$GITHUB_SHA" 2>&1 | grep -qx 'ERROR CONFIG_MISSING PUBLIC_ORIGIN'
       - name: Publish
         if: github.event_name == 'push'
         env:

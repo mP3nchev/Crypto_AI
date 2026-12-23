@@ -150,8 +150,8 @@ Restore на реални данни не минава през baseline, а п�
 | ID | Задача | Обхват | Acceptance criteria |
 |---|---|---|---|
 | M2-04 | `api` schema с wrappers за control, receipts, report и skip report | `db/baseline/003_api.sql` | Същият JSON като старите RPC върху един snapshot; `search_path` е фиксиран |
-| M2-05 | `api.skip_begin` и `api.skip_finish` в една транзакция | Същият файл; логиката от `batch10/shadow.sql` | T5b спрямо старата `finish_hour` с еднакви отговори; lock, 5-минутно застъпване, stale job, същият slot, липсваща и невалидна страница, празни targets; прекъсване преди commit не оставя свещи, а след commit връща същия резултат |
-| M2-06 | `crypto_app.periods`, `ops.period`, `api.period`, `db/period.sql` и `db/period.sh` | Дати, `warmup_from`, статуси, застъпване, config hash и ревизии | TECH3 дати дават 240 scan и 720 monitor slots; два последователни периода без редакция на engine; само един активен; застъпване, непразна база и отворена позиция отказват; отказ по средата оставя стария статус |
+| M2-05 | Планиране с `api.skip_begin`; запис на страниците и оценяване в една транзакция с `api.skip_finish` | Същият файл; логиката от `batch10/shadow.sql` | T5b спрямо старата `finish_hour` с еднакви отговори; lock, 5-минутно застъпване, stale job, същият slot, липсваща и невалидна страница, празни targets; прекъсване преди commit не оставя свещи, а след commit връща същия резултат |
+| M2-06 | `crypto_app.periods`, `ops.period`, `api.period`, `db/period.sql` и `db/period.sh` | Дати, `warmup_from`, статуси, застъпване, config hash и ревизии | TECH3 дати дават 240 scan и 720 monitor slots; два последователни периода без редакция на engine; само един активен, като `WARMUP` също се брои; застъпване, непразна база и отворена позиция отказват; отказ по средата оставя стария статус |
 | M2-07 | Начално състояние и първи scan в чиста база | Конфигурация и баланс от Git, без история | Без Monitor: `MONITOR_DELAYED`; probe не отблокира; след подготвителен Monitor `OK`/`EMPTY`: `CLAIMED` за първия валиден slot; баланс 1000, верен брой slots, без ръчни записи |
 
 ### 2C. Доказателства

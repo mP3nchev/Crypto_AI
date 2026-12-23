@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: Crypto AI API
+  version: "1"
+  description: >
+    Two ports. 8081 is for n8n and is bound to the Docker bridge only. 8080 is for the Dashboard, behind Traefik.
+    Bodies and answers of the engine are passed on as text, so their numbers keep every decimal. The shapes are those of the SQL functions
+    in db/baseline/003_api.sql. Errors are {code, message}: on 8081 the code of PostgreSQL and its message, on 8080 without details of SQL.
+components:
+  securitySchemes:
+    internal: {type: http, scheme: bearer}
+    session: {type: apiKey, in: cookie, name: __Host-crypto_session}
+  schemas:
+    Error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}}}
+    Text: {description: JSON as PostgreSQL wrote it}
+  responses:
+    Engine: {description: "Answer of the engine, also for SKIPPED_LOCKED, CONFLICT and the like", content: {application/json: {schema: {$ref: "#/components/schemas/Text"}}}}
+    BadRequest: {description: "P0001 or an invalid value", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Unauthorized: {description: No valid token or session, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Forbidden: {description: "No right in the database (8081), or another Origin (8080)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    NoPeriod: {description: No period is live, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Unavailable: {description: The database cannot be reached. Nothing was repeated by the API, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+paths:
+  /internal/v1/control:
+    post:
+      x-port: 8081
+      security: [{internal: []}]
+      summary: "api.control: every operation of the Scanner and the Monitor. Up to 2 MiB."
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [p], properties: {p: {type: object}}}}}}
+      responses: &engine {"200": {$ref: "#/components/responses/Engine"}, "400": {$ref: "#/components/responses/BadRequest"}, "401": {$ref: "#/components/responses/Unauthorized"}, "403": {$ref: "#/components/responses/Forbidden"}, "409": {$ref: "#/components/responses/NoPeriod"}, "503": {$ref: "#/components/responses/Unavailable"}}
+  /internal/v1/receipts:
+    get:
+      x-port: 8081
+      security: [{internal: []}]
+      summary: "api.receipts: the stored signals of one cycle"
+      parameters: [{name: cycle_key, in: query, required: true, schema: {type: string}}]
+      responses: *engine
+  /internal/v1/period:
+    get:
+      x-port: 8081
+      security: [{internal: []}]
+      summary: The live period, its dates, and whether the Scanner and the Monitor may work now
+      responses: *engine
+  /internal/v1/skip/begin:
+    post:
+      x-port: 8081
+      security: [{internal: []}]
+      summary: "api.skip_begin: the job of one hour and what to fetch for it"
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [scheduled_for], properties: {scheduled_for: {type: string, format: date-time}}}}}}
+      responses: *engine
+  /internal/v1/skip/finish:
+    post:
+      x-port: 8081
+      security: [{internal: []}]
+      summary: "api.skip_finish: every fetched page at once. Up to 8 MiB."
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [job, pages], properties: {job: {type: string, format: uuid}, pages: {type: array, items: {type: object, required: [seq, status, body], properties: {seq: {type: integer}, status: {type: integer}, body: {type: string, description: The answer of Binance as text}}}}}}}}}
+      responses: *engine
+  /healthz:
+    get:
+      x-port: 8081
+      summary: For the container. The state of the backup is information only.
+      responses:
+        "200": &health {description: Database reachable or not, content: {application/json: {schema: {type: object, properties: {database: {type: boolean}, backup: {type: string}}}}}}
+        "503": *health
+  /api/login:
+    post:
+      x-port: 8080
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [username, password], properties: {username: {type: string}, password: {type: string}}}}}}
+      responses: {"204": {description: "Logged in; Set-Cookie"}, "400": {$ref: "#/components/responses/BadRequest"}, "401": {$ref: "#/components/responses/Unauthorized"}, "403": {$ref: "#/components/responses/Forbidden"}, "429": {description: "Five failures from one address or fifty in all within 15 minutes; Retry-After"}, "503": {$ref: "#/components/responses/Unavailable"}}
+  /api/logout:
+    post:
+      x-port: 8080
+      security: [{session: []}]
+      responses: {"204": {description: Session removed}, "401": {$ref: "#/components/responses/Unauthorized"}, "403": {$ref: "#/components/responses/Forbidden"}}
+  /api/session:
+    get:
+      x-port: 8080
+      security: [{session: []}]
+      responses: {"200": {description: "username and expires_at"}, "401": {$ref: "#/components/responses/Unauthorized"}}
+  /api/periods:
+    get:
+      x-port: 8080
+      security: [{session: []}]
+      summary: The live period and every closed one, newest first
+      responses: {"200": {description: List of periods}, "401": {$ref: "#/components/responses/Unauthorized"}}
+  /api/report:
+    get:
+      x-port: 8080
+      security: [{session: []}]
+      summary: "api.report. Any other parameter is refused. Without period: the live one, or the newest."
+      parameters:
+        - {name: period, in: query, schema: {type: string}}
+        - {name: p_run, in: query, schema: {type: string, default: b4}}
+        - {name: p_version, in: query, schema: {type: string}}
+        - {name: p_symbol, in: query, schema: {type: string}}
+        - {name: p_direction, in: query, schema: {type: string}}
+        - {name: p_from, in: query, schema: {type: string, format: date}}
+        - {name: p_to, in: query, schema: {type: string, format: date}}
+        - {name: p_tz, in: query, schema: {type: string, default: Europe/Sofia}}
+        - {name: p_group, in: query, schema: {type: string, default: symbol}}
+        - {name: p_page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: p_detail, in: query, schema: {type: string}}
+      responses: &report {"200": {$ref: "#/components/responses/Engine"}, "400": {$ref: "#/components/responses/BadRequest"}, "401": {$ref: "#/components/responses/Unauthorized"}, "404": {description: Unknown period, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}, "503": {$ref: "#/components/responses/Unavailable"}}
+  /api/skipped:
+    get:
+      x-port: 8080
+      security: [{session: []}]
+      summary: "api.skip_report"
+      parameters: [{name: period, in: query, schema: {type: string}}]
+      responses: *report

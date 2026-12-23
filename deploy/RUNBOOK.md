@@ -9,7 +9,7 @@
 | `secrets` | Еднократен: създава липсващите secret файлове | Без мрежа |
 | `postgres` | PostgreSQL 17, volume `crypto_pg17_<INSTANCE>` | Само мрежа `db`, без порт |
 | `roles` | Еднократен: база и роля за backup | Само `db` |
-| `api` | Временен заместител до фаза 3 | 8080 само за Traefik; 8081 само на Docker bridge адреса |
+| `api` | Кодът е в `api/`. До следващия deployment на сървъра работи временният заместител | 8080 само за Traefik; 8081 само на Docker bridge адреса |
 | `dashboard` | Временна страница до фаза 5 | 8080 само за Traefik |
 | `backup` | Копие на всеки 3 часа, 20 минути след кръглия час | Без порт |
 
@@ -134,16 +134,66 @@ PGDATABASE=crypto_restore /opt/backup/restore.sh latest /path/to/key crypto_func
 
 | Стъпка | Команда |
 |---|---|
-| Роли и регистър | `db/period.sh init` |
-| Нова база за период | `db/period.sh create <име> <начало> <край на scans> <край на drain> [warmup]` |
+| Роли и регистър, само първия път с вида на сървъра | `db/period.sh init <isolated\|operational>` |
+| Списък | `db/period.sh list` |
+| Нова база за период | `GIT_SHA=<commit> db/period.sh create <име> <начало> <край на scans> <край на drain> [warmup]` |
 | Проверка без запис | `db/period.sh check <име>` |
 | Подготвителен Monitor | `db/period.sh warmup <име>`; при реални данни изисква `backup/guard.sh ready` |
 | Разрешаване на Scanner | `db/period.sh activate <име>`; само след Monitor с `OK` или `EMPTY`, най-късно 2 минути след началото |
 | Отказ преди първия scan | `db/period.sh cancel <име>` |
+| Освобождаване на датите на неизползван период | `db/period.sh discard <име>`; базата остава |
 | След последния scan | `db/period.sh drain <име>` |
 | Приключване | `db/period.sh close <име>`; при отворени позиции само с `--decision "причина"` |
 | Архив само за четене | `db/period.sh archive <име>` |
 
-Ако `close` бъде прекъснат принудително, повторете го: дотогава API може да няма право на запис.
+На оперативния сървър `DATA_CLASS` е `real`, а `guard.sh` чете настройките на backup услугата. Нужни са `BACKUP_SECRETS`, `RCLONE_CONFIG`, `REMOTE` и `STATE_DIR` на backup контейнера.
 
-**Restore на TECH3.** Използва се изтегленото off-site копие: `db/restore_period.sh <комплект> <identity файл> <име> <начало> <край на scans> <край на drain> <warmup>`. Командата спира при първата разлика и може да се пусне отново. Не е изпълнявана с реален архив.
+Ако команда бъде прекъсната принудително, повторете я. Дотогава API може да няма право на запис. При прекъснат `close` периодът остава `DRAINING`: `close` продължава, а `drain` връща правата, ако още трябва да се пише.
+
+| Отказ | Значение и действие |
+|---|---|
+| `TARGET_UNKNOWN` | Регистърът липсва или не отговаря. Проверете връзката; при нов сървър `init` |
+| `TARGET_NOT_ISOLATED` | Сървърът е обявен за изолиран, но има backup роля или връзката е през мрежа |
+| `MODE_CONFLICT` | `DATA_CLASS` не съответства на вида на сървъра или името е production |
+| `BACKUP_NOT_READY` | Редовете `REFUSED …` преди него казват какво липсва |
+| `ANOTHER_OPERATION_IS_RUNNING` | Друга команда за същия период работи повече от 120 секунди |
+| `DATES_DIFFER_FROM_ARCHIVED_PERIODS`, `DATES_DIFFER_FROM_ARCHIVE` | Датите не са на този архив. Не сменяйте `db/archived_periods.txt`, без да проверите източника |
+| `UNFINISHED_COPY_OF_ANOTHER_ARCHIVE`, `DATABASE_EXISTS` | Базата с това име не е недовършено копие на същия архив. Скриптът няма да я изтрие |
+| `REGISTERED_…_DIFFERS` | Периодът вече е записан и не съвпада с архива. Нищо не е променено; нужен е преглед |
+
+**Restore на TECH3.** Използва се изтегленото off-site копие, на изолиран сървър с `init isolated`:
+
+```bash
+db/restore_period.sh <комплект> <identity файл> tech3_2026_12 2026-12-17T16:00Z 2027-01-16T16:00Z 2027-01-20T16:00Z 2026-12-17T14:00Z
+```
+
+При отворени позиции или пауза се добавя `--decision "причина"`. Успех е ред `OK restored` или, при повторение, `OK already restored`. След авария на оперативния сървър командата започва с `RESTORE_MODE=recovery`. Досега този скрипт е изпълняван само със синтетични данни.
+
+## API
+
+**Преди първия старт на истинския API** (фаза 7, след отделно одобрение):
+
+1. Собственикът създава login файла на своя компютър. Програмата пита за име и парола от поне 14 знака и не ги показва:
+
+```bash
+node api/tools/hash-password.mjs login
+```
+
+2. Файлът се качва като `SECRETS_DIR/api/login`. Услугата `secrets` поставя правилния собственик и mode 0400.
+3. В настройките на проекта `PUBLIC_HOST` е задължителен.
+4. `db/period.sh init operational` създава `crypto_app`. Без нея `/healthz` връща 503.
+
+Паролите на `crypto_api` и `crypto_report` се създават автоматично от услугата `secrets` и се задават от `roles`.
+
+| Съобщение или отговор | Значение |
+|---|---|
+| `ERROR CONFIG_MISSING …`, `ERROR SECRET_MISSING …` при старт | Липсва посочената настройка или файл |
+| 401 на 8081 | Грешен `internal_token` в n8n credential |
+| 409 `NO_LIVE_PERIOD` | Няма период във `WARMUP`, `ACTIVE` или `DRAINING` |
+| 403 `42501` | Правата на периода са затворени: повторете последната команда на `db/period.sh` |
+| 503 | Базата е недостъпна. API се възстановява сам |
+| 429 при вход | Изчакайте секундите в `Retry-After` |
+
+**Смяна на паролата за вход:** нов login файл и рестарт на `api`. Всички стари сесии спират.
+
+**Смяна на парола за базата:** изтрийте двете копия в `SECRETS_DIR/postgres` и `SECRETS_DIR/api`, после стартирайте `secrets`, `roles` и `api`.

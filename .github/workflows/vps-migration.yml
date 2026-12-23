@@ -68,10 +68,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          docker build -q -f deploy/placeholder/api.Dockerfile -t crypto-ai-api:dev .
+          docker build -q -f api/Dockerfile -t crypto-ai-api:dev .
           docker build -q -f deploy/placeholder/dashboard.Dockerfile -t crypto-ai-dashboard:dev .
           docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: bash scripts/ci/check_image.sh crypto-ai-api:dev
       - run: bash tests/deploy/run.sh
+
+  api:
+    name: API (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [contract, access, load]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --prefix api
+      - run: npm run check --prefix api
+      - run: npm audit --audit-level=high --prefix api
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: api/test/run.sh ${{ matrix.suite }}
 
   database:
     name: Database (${{ matrix.suite }})
@@ -80,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore]
+        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

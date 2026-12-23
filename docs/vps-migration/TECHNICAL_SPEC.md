@@ -137,13 +137,13 @@ Views: 8 в `crypto_*` (запазват се) и 5 в `public` (архив). Tr
 
 | Операция | Повторение със същия вход | Различен вход | Загубен отговор след commit | Допустима промяна при повторение |
 |---|---|---|---|---|
-| `start` (register) | Същият owner: `CLAIMED` и съществуващото състояние. Друг owner до 12 мин: `SKIPPED_LOCKED`. Завършен цикъл: статус `ARCHIVED` в `claim` и затворен отчет, без нов цикъл. | Грешен slot: `OUTSIDE_SLOT`. Над 45 мин: `MISSED`. Без скорошен monitor: `MONITOR_DELAYED`. Пауза, gap или unresolved: `MONITOR_BLOCKED`. | Както при същия вход | Само heartbeat на lease |
+| `start` (register) | Същият owner: `CLAIMED` и съществуващото състояние. Друг owner до 12 мин: `SKIPPED_LOCKED`. Завършен цикъл: статус `ARCHIVED` в `claim` и затворен отчет, без нов цикъл. | Грешен slot: `OUTSIDE_SLOT`. Над 45 мин: `MISSED`. Без скорошен monitor: `MONITOR_DELAYED`. Пауза, gap или unresolved: `MONITOR_BLOCKED`. | Както при същия вход | Heartbeat на lease и един ред за всеки owner в `crypto_b7.calls` (брояч на заявките) |
 | `select` | Същата selection | `{"status":"CONFLICT"}`; други символи: грешка `TECH_UNIVERSE` | Същата selection | Няма; при различен вход един ред в `conflicts` |
 | `batch` | Същият `candidates`. Hash не включва `received_at`, `requests` и `retries`. | `CONFLICT_INPUT` или `CONFLICT_CANDLE`: за `PENDING` символ става `INVALID_DATA`, за `READY` връща `CONFLICT` | Същият `candidates` | Няма нови резултати или свещи; при различен вход ред в `conflicts` |
 | `done` | Същите редове | Не е приложимо, само чете | Повтаря се свободно | Няма |
 | `stage` | `STAGED` със същия брой | Целият цикъл става `FAILED` с причина `CONFLICT` | `STAGED`, без втори сигнал | Няма нов сигнал или позиция |
 | `confirm` | Затвореният отчет | След завършване: `{"status":"FAILED","reason":"CONFLICT"}`, без промяна в базата | Затвореният отчет | Няма втори запис на позиции |
-| `receipts` | Същите сигнали | Непознат цикъл: празен списък | Повтаря се свободно | Няма |
+| `receipts` | Същите сигнали | Непознат цикъл: `{"signals": []}`; неправилен ключ: грешка `BAD_ID` | Повтаря се свободно | Няма |
 | `paper_get_monitor_targets` | `DUPLICATE_SLOT` със същия job и `skip` | Извън HH:05–HH:20: грешка `OUTSIDE_MONITOR_SLOT` | `DUPLICATE_SLOT`. Job остава незавършен, а следващият час продължава от cursor. | Няма втори job за slot |
 | `paper_ingest_candles` | Записаният receipt | Същият `seq`: грешка `DIFFERENT_RETRY`. Нова страница в затворен job: `CLOSED_JOB`. Невалиден `seq`: `INVALID_PAGE`. | Записаният receipt | Няма |
 | `paper_evaluate_positions` | Записаният резултат | Липсваща страница: `INCOMPLETE`. Зает lock: `SKIPPED_LOCKED`. Job над 3 часа: `STALE_JOB`. | Записаният резултат | Няма второ начисляване |
@@ -196,7 +196,7 @@ DDL на част от legacy `public` таблиците липсва в Git. �
 2. `pg_restore --section=pre-data` със списък (`-L`), от който са премахнати изключените обекти. RLS остава включено, без policies.
 3. `pg_restore --section=data`: таблици и sequences. Triggers още не съществуват, затова няма нови позиции.
 4. `pg_restore --section=post-data`: ключове, constraints, индекси и трите triggers.
-5. `002_ops.sql`, след това `003_api.sql` и правата. Редът за период се записва изрично; `period.sql` не се изпълнява.
+5. `002_ops.sql`, след това `003_api.sql` и правата. `period.sql` не се изпълнява. `db/restore_period.sh` проверява данните и обектите и чрез `period.sh adopt` записва периода като `CLOSED`, със затворени за запис права (раздел 5.3).
 6. Проверка спрямо manifest: редове, ключове, hashes, sequences, позиции, финансови суми, отчети и липса на препратки към `auth`, `net`, `cron` и Supabase роли извън описаните.
 
 Добавянето на `002` и `003` върху произволен dump не е валидна процедура. Архивът е приет едва когато restore е направен от **изтегленото off-site копие**. Архивите, manifests и ключовете стоят извън Git; тук се записват само статус и обобщение.
@@ -238,7 +238,7 @@ DDL на част от legacy `public` таблиците липсва в Git. �
 
 - Официален image `postgres:17`, фиксиран с digest. Без публикуван порт.
 - Инициализация с UTF-8, ICU `en-US` и `TimeZone=UTC`, както е източникът.
-- Бази: `crypto_app` за сесии, регистър на периодите и статус на backup, `crypto_<period>` за всеки период и `crypto_tech3_2026_12` като архив с `default_transaction_read_only=on`.
+- Бази: `crypto_app` за сесии и регистър на периодите, `crypto_<period>` за всеки период и `crypto_tech3_2026_12` като архив с `default_transaction_read_only=on`.
 - `crypto_owner` притежава обектите и се използва само за миграции и backup. Приложните роли са описани в раздел 5.4. `statement_timeout` е 55 s, под 60 s timeout на n8n.
 - Baseline: `db/baseline/001_crypto.sql`, генериран от Git сборката, не от ръчно преписване. `002_ops.sql` добавя `ops.period` и `ops.migrations`. `003_api.sql` добавя wrappers и права. Промените след това са номерирани файлове, записани в `ops.migrations`.
 - `db/period.sql` приема начало, край на scans и край на drain, записва `schedule_origin` и slot view, задава `warmup_from` и проверява броя slots според датите.
@@ -250,7 +250,7 @@ Wrappers в schema `api` (`SECURITY DEFINER`, фиксиран `search_path`):
 | `api.control(body jsonb)` | `crypto_b2.dispatch(body->'p')` | Без проверка на header |
 | `api.receipts(cycle_key text)` | Логиката на `crypto_b4_receipts` | Само четене |
 | `api.skip_begin(slot timestamptz)` | `crypto_skip.plan()` | Пренася от `start_hour` lock 810, 5-минутната защита от застъпване, `FAILED` за изоставен job и проверката на символите. Записва slot в съществуващия unique index `(run_id, scheduled_for)`. |
-| `api.skip_finish(body jsonb)` | `paper_ingest_candles` за всяка страница, после `evaluate` | Тялото на `finish_hour`, в което отговорите идват от заявката вместо от `net._http_response`. Всичко е в една транзакция. |
+| `api.skip_finish(body jsonb)` | `paper_ingest_candles` за всяка страница, после `evaluate` | Тялото на `finish_hour`, в което отговорите идват от заявката вместо от `net._http_response`. Записът на всички страници и оценяването са една транзакция. `skip_begin` само планира и е отделна транзакция; докато n8n тегли страниците, няма отворена SQL транзакция. |
 | `api.report(…)` | `crypto_b7.report` | Същите параметри като `crypto_b7_report` |
 | `api.skip_report()` | Тялото на `crypto_skip_report` без Auth проверката | Същият JSON |
 | `api.period()` | `ops.period` | Връща дати и `scan_allowed` / `monitor_allowed` по часовника на базата |
@@ -269,19 +269,52 @@ Wrappers в schema `api` (`SECURITY DEFINER`, фиксиран `search_path`):
 
 ### 5.3 Жизнен цикъл на периодите
 
-`crypto_app.periods` съдържа име, база, дати, статус, Git SHA, `strategy_version`, hash на `paper_config`, версии на трите workflow-а и image digests. Partial unique index допуска само един ред в `ACTIVE` или `DRAINING`.
+`crypto_app.periods` съдържа име, база, дати, статус и данни за версиите. Partial unique index допуска само един ред във `WARMUP`, `ACTIVE` или `DRAINING`: подготвителният Monitor вече пише в новата база.
 
 ```text
 PLANNED ──► WARMUP ──► ACTIVE ──► DRAINING ──► CLOSED ──► ARCHIVED
                 └── отказ ──► PLANNED (Scanner не е стартиран)
+PLANNED ──► DISCARDED          датите се освобождават, базата остава
+проверен restore ──► CLOSED    без WARMUP и ACTIVE
 ```
 
-Един скрипт `db/period.sh` изпълнява `create`, `check`, `activate`, `close` и `archive`:
+Един скрипт `db/period.sh` изпълнява всички преходи: `init`, `create`, `check`, `warmup`, `activate`, `cancel`, `discard`, `drain`, `close`, `adopt`, `archive` и `list`:
+
+- `init <isolated|operational>` създава ролите и регистъра и записва еднократно за какво е сървърът.
 
 - `create` проверява дати, 2-часов grid, липса на застъпване и начален баланс. Създава нова база от baseline. Повторно пускане върху непразна база отказва.
+- `warmup` допуска Monitor и SKIPPED, `cancel` връща недокоснат период в `PLANNED`, `discard` освобождава датите на неизползван период, `drain` спира scans след последния.
 - `activate` сменя активния ред в една транзакция. API чете активната база от този ред при всяка internal заявка, затова n8n не се променя. n8n не подава период.
 - `close` отказва при `QUEUED`, `PENDING`, `OPEN`, `AMBIGUOUS`, пауза, gap или незавършен job. Продължаването изисква записано решение на собственика; статусът и числата не се редактират.
+- `adopt` се вика от `db/restore_period.sh` само за проверено копие на архив. Нищо не се преизчислява. При отворени позиции е нужно записано решение.
 - `archive` прави dump, проверен restore и включва правата за архив.
+
+**Проверка преди промяна.** `create`, `warmup`, `activate`, `adopt` и `restore_period.sh` първо проверяват обявения вид на сървъра и `DATA_CLASS`, и при повторение:
+
+| Сървър | Условие | Нов период | Restore на архив |
+|---|---|---|---|
+| `isolated` | Връзка само през loopback и роля `crypto_backup` без login | Само `DATA_CLASS=test`, без production име | Разрешен без предварително доказателство, защото самият той го създава |
+| `operational` | `DATA_CLASS=real` | `create`: `guard.sh config`; `warmup` и `activate`: `guard.sh ready` | `guard.sh ready`; след авария `RESTORE_MODE=recovery` с `guard.sh config` |
+
+Недостъпен регистър, необявен сървър или противоречие спират командата преди първата промяна. Възстановен период винаги е `CLOSED`, затова нито един restore не пуска търговия.
+
+**Една операция за период.** Командата държи advisory lock за името от първата проверка до последната промяна в двете бази. Втората чака до 120 секунди и проверява статуса наново. При `kill -9` lock-ът се освобождава с края на последната изпълнявана заявка. Правата на API се изравняват със статуса в края на всяка команда; след `kill -9` това прави следващата команда за същия период.
+
+**Дати на възстановен период.** Аргументите трябва да съвпадат с `db/archived_periods.txt`. Началото и краят на scans се сравняват и с данните в самия архив: `schedule_origin` и `tech3_slots`. Краят на drain и `warmup_from` не се съдържат в архива и са миграционни настройки.
+
+**Повторен restore.** Копие се заменя само ако носи маркера на скрипта, същия архив и няма ред в регистъра. Регистрирана база никога не се изтрива: сравнява се с архива отново и се довършват само липсващите последни стъпки.
+
+**Кога се записват версиите.** Празно поле означава „още не е известно“, не „проверено“.
+
+| Поле | Записва се | Проверява се |
+|---|---|---|
+| `git_sha` | При `create` и `adopt`, от `GIT_SHA` | При release (M7-03) |
+| `strategy_version` | При `create`, по подразбиране `FIX` | При release; за възстановен период остава празно, стойността е в самите позиции |
+| `config_hash` | При `create` и `adopt`, от `paper_config` | При `check`, `warmup` и `activate` |
+| `archive_sha` | При `adopt` | При всеки повторен restore |
+| `workflows`, `images` | Още не се записват. Стойностите ще съществуват след фаза 4 и release (M7-03) | Преди старта в M7-04 |
+
+`PLANNED` с дати е план. Реално активиран е само период с ред `ACTIVE` в `period_log`.
 
 Балансът и позициите никога не се пренасят. Отказ между две стъпки оставя предишния статус и командата може да се повтори.
 
@@ -329,6 +362,14 @@ Traefik насочва единствено порт 8080. Така вътреш
 
 **Грешки.** n8n очаква `statusCode === 200` и чете `body.message`. API запазва този договор: SQL грешка връща не-200 с `{code, message}`. `42501` → 403, `P0001` и невалиден вход → 400, прекъсната база → 503, останалите → 500. Бизнес статуси като `SKIPPED_LOCKED` остават 200, както досега. Прокси грешките не изтичат към Dashboard с SQL детайли.
 
+Без жив период вътрешните routes връщат 409 `NO_LIVE_PERIOD`. Ограничение на тялото: 2 MiB, а за `skip/finish` 8 MiB; по-голямо дава 413. На 8080 грешките са само общи кодове. Пълният договор е в `api/openapi.yaml`.
+
+**Период.** API чете `crypto_app.live()` при всяка вътрешна заявка, затова смяна на период не изисква рестарт. `GET /internal/v1/period` връща датите от базата на периода и статуса от регистъра. `scan_allowed` е `true` само при `ACTIVE` и в границите на scans. Dashboard избира период по име от регистъра, никога по име на база.
+
+**Връзки.** До 5 за `crypto_api` и до 5 за `crypto_report`: една към `crypto_app` и четири към периоди. `skip/finish` се изпълнява един по един.
+
+**Backup.** Услугата `backup` записва само статуса си в общ малък volume. API го чете и няма достъп до архивите.
+
 **Retry.** API сам не повтаря записи. Повторението остава в n8n и в идемпотентността на SQL.
 
 ### 6.2 Login
@@ -336,8 +377,9 @@ Traefik насочва единствено порт 8080. Така вътреш
 - Един потребител. Username и `scrypt` hash са в secret файл. Скрипт за hash се изпълнява локално от собственика. Няма регистрация, роли, 2FA и forgot password.
 - Случаен 256-битов session token. В `crypto_app.sessions` се пази само SHA-256 на token-а.
 - Cookie `__Host-crypto_session`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`. Изтичане след 12 часа неактивност и най-много 7 дни.
-- `Origin` проверка за `POST`. До 5 неуспешни опита за 15 минути за IP и общ лимит. Еднакъв отговор и време при грешно име и грешна парола.
-- Реалният IP се приема от `X-Forwarded-For` само когато заявката идва от Traefik.
+- `Origin` проверка за `POST`. До 5 неуспешни опита за 15 минути за IP (за IPv6 на мрежа /64) и общо 50. Броячът е в паметта на единствения процес. При масова атака общият лимит временно спира и нов вход на собственика; отворените сесии продължават. Еднакъв отговор и време при грешно име и грешна парола.
+- Реалният IP е последният адрес в `X-Forwarded-For` и се приема само когато заявката идва от gateway на мрежата `edge`. Traefik работи в мрежата на сървъра, затова заявките му идват оттам.
+- Сесията е вързана към hash на login файла. Нова парола прекратява всички стари сесии.
 
 ## 7. n8n
 

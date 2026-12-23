@@ -37,7 +37,7 @@ services:
     stop_grace_period: 60s
     mem_limit: 512m
     cpus: 1.0
-  roles: # one-shot: database and backup role
+  roles: # one-shot: database, roles of the backup and of the API
     <<: *common
     image: ${IMAGE_BACKUP}
     restart: "no"
@@ -52,8 +52,15 @@ services:
     <<: *common
     image: ${IMAGE_API:?}
     depends_on: {roles: {condition: service_completed_successfully}}
-    environment: {INSTANCE: "${INSTANCE:?}", DB_HOST: postgres, TOKEN_FILE: /secrets/internal_token}
-    volumes: ["${SECRETS_DIR}/api:/secrets:ro"]
+    environment:
+      DB_HOST: postgres
+      TOKEN_FILE: /secrets/internal_token
+      API_PASSWORD_FILE: /secrets/crypto_api
+      REPORT_PASSWORD_FILE: /secrets/crypto_report
+      LOGIN_FILE: /secrets/login
+      PUBLIC_ORIGIN: "https://${PUBLIC_HOST:?}"
+      BACKUP_STATUS_FILE: /status/backup
+    volumes: ["${SECRETS_DIR}/api:/secrets:ro", "status:/status:ro"]
     networks: [db, edge]
     # The internal API is bound only to the Docker bridge address: n8n reaches it, the internet cannot. The token guards it.
     ports: ["${INTERNAL_BIND:?}:8081"]
@@ -99,7 +106,8 @@ services:
       DATA_CLASS: ${DATA_CLASS}
       INSTANCE: ${INSTANCE}
       STATE_DIR: /state
-    volumes: ["state:/state", "${SECRETS_DIR}/backup:/secrets:ro"]
+      STATUS_FILE: /status/backup
+    volumes: ["state:/state", "status:/status", "${SECRETS_DIR}/backup:/secrets:ro"]
     tmpfs: ["/tmp:mode=1777,size=64m"]
     networks: [db, edge]
     healthcheck: {test: [CMD, /opt/backup/health.sh], interval: 60s, timeout: 5s, retries: 2, start_period: 60s}
@@ -112,3 +120,4 @@ networks:
 volumes:
   pg: {name: "crypto_pg17_${INSTANCE}"}
   state: {name: "crypto_backup_${INSTANCE}"}
+  status: {name: "crypto_status_${INSTANCE}"}

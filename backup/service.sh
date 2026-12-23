@@ -11,5 +11,7 @@ while :; do
   if [[ $slot != "$done_slot" && $now -ge $retry ]]; then
     if "$here/backup.sh"; then echo "$slot" > "$STATE_DIR/slot"; else retry=$(($(date -u +%s)+again)); fi
   fi
+  # For /healthz of the API, which must not see the archives in STATE_DIR.
+  if [[ -n "${STATUS_FILE:-}" ]]; then printf '%s %s\n' "$(date -u +%s)" "$("$here/health.sh" || true)" > "$STATUS_FILE.new" && mv "$STATUS_FILE.new" "$STATUS_FILE"; fi
   sleep "$tick" & wait $!
 done
