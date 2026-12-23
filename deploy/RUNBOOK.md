@@ -103,10 +103,6 @@ PGDATABASE=crypto_restore /opt/backup/restore.sh latest /path/to/key crypto_func
 
 ## DNS и TLS
 
-`compose.tls.yaml` се добавя едва след DNS запис. По-рано Traefik би искал невъзможен сертификат. За Docker Manager, който приема един файл:
-
-```bash
-docker compose --env-file .env -f compose.yaml -f compose.tls.yaml config --no-interpolate > merged.yaml
-```
+Първо A запис за hostname към сървъра. Когато той се вижда публично, задай `PUBLIC=true` и `PUBLIC_HOST=<hostname>` и пусни отново същия `compose.yaml`. По-рано Traefik би искал невъзможен сертификат. Връщане: `PUBLIC=false` и нов старт.
 
 Проверка отвън след това: `/` и `/api/v1/health` отговарят, `/internal/v1/ping` връща страницата или 404 от Dashboard, но не и API, а портовете 5432, 8081 и 18081 са затворени.

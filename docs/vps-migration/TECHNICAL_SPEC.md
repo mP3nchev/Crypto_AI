@@ -414,7 +414,6 @@ Schedule 10 * * * * → Period → skip/begin (slot HH:10)
 ```text
 deploy/
   compose.yaml           postgres, api, dashboard, backup
-  compose.tls.yaml       Traefik labels, добавя се след DNS запис
   env.example            променливи; един файл за всяка среда, без secrets
   RUNBOOK.md
 /opt/crypto-ai/<env>/secrets/  генерира се при първия старт, mode 0400, извън Git
@@ -573,7 +572,6 @@ deploy/
 | U4 | Отчетите зад login в живия Dashboard | M0-05 | Кодът е потвърден: build от `3d7df01` дава същия JS bundle |
 | U5 | Supabase план, настройки и начин за `pg_dump` | M0-03 | Архив и финален export |
 | U6 | TAAPI план, квота и цена | M4-07 | Само за жив smoke test |
-| U7 | DNS контрол и hostname за func среда | M1-04 | Външен достъп до тестовата среда |
 | U8 | Baseline и тестове върху PostgreSQL 17 x86 | M2-02 | Локалната проверка беше с версия 16 |
 | U9 | Прогноза за RAM и компресия на backup | M6-08 | Потвърждава бюджета |
 

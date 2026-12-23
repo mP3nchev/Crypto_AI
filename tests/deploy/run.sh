@@ -20,10 +20,12 @@ for(const [k,s] of Object.entries(c)){
  if((s.ports||[]).some(p=>!/^172[.]17[.]/.test(p.host_ip)||p.target!==8081||k!=="api"))bad.push(k+" publishes a port"); if(!s.mem_limit)bad.push(k+" memory"); if(!s.read_only)bad.push(k+" writable");
  if(!s.cap_drop?.includes("ALL"))bad.push(k+" capabilities"); if(s.logging?.options?.["max-size"]!=="10m")bad.push(k+" logs");
  if(s.privileged||(s.volumes||[]).some(v=>/docker\.sock/.test(v.source)))bad.push(k+" privileged");
- if(s.restart!=="no"&&!s.healthcheck)bad.push(k+" health"); if(s.labels)bad.push(k+" labels")}
+ if(s.restart!=="no"&&!s.healthcheck)bad.push(k+" health"); if(s.labels&&!(["api","dashboard"].includes(k)&&s.labels["traefik.enable"]==="false"))bad.push(k+" labels")}
 if(Object.keys(c.postgres.networks).join()!=="db")bad.push("postgres networks");
 if(bad.length){console.log(bad);process.exit(1)}' "$cfg"; pass 'only the internal API is bound, and only to the bridge; limits, health, log rotation, read-only, no capabilities'
-docker compose -f deploy/compose.yaml -f deploy/compose.tls.yaml config | grep -q 'loadbalancer.server.port: "8080"'; [[ -z "$(grep -vE '^#' deploy/compose.tls.yaml | grep 8081 || true)" ]]; pass 'TLS overlay routes only 8080'
+r=$(PUBLIC=true PUBLIC_HOST=example.test docker compose -f deploy/compose.yaml config)
+[[ $(grep -c "loadbalancer.server.port: \"8080\"" <<<"$r") == 2 && $(grep -c "traefik.enable: \"true\"" <<<"$r") == 2 ]]; [[ -z "$(grep -E "traefik.*(8081|INSTANCE)" <<<"$r" || true)" ]]; grep -q 'routers.crypto-web-.*rule: Host(`example.test`)$' <<<"$r"
+[[ $(docker compose -f deploy/compose.yaml config | grep -c "traefik.enable: \"false\"") == 2 ]]; pass "Traefik routes only 8080, only when PUBLIC=true, with names of this environment"
 docker network create "$N8N_LIKE" >/dev/null
 dc up -d --wait --wait-timeout 90 postgres api dashboard backup >/dev/null 2>&1; pass 'all services healthy'
 cid() { dc ps -q "$1"; }

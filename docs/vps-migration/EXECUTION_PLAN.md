@@ -117,7 +117,7 @@ S3 и 6A могат да се застъпват: харнесът M6-01 зав�
 |---|---|---|---|
 | M1-01 | Преглед на ресурси, firewall, SSH, backups и свободни имена | VPS, само четене | Частен отчет до собственика; RAM и disk са над прага за спиране |
 | M1-02 | Установяване на вътрешен път от n8n към API | Кратък временен контейнер и ръчен тестов workflow без secrets | Избран е път по spec 7.3; HTTP 200 от n8n към тестовия адрес; временните обекти са премахнати |
-| M1-03 | `deploy/compose.yaml`, `compose.tls.yaml`, `env.example`, `RUNBOOK.md` | Нови файлове по spec, раздел 9 | `docker compose config` минава; няма published DB порт; limits, health и логове са зададени |
+| M1-03 | `deploy/compose.yaml`, `env.example`, `RUNBOOK.md` | Нови файлове по spec, раздел 9 | `docker compose config` минава; няма published DB порт; limits, health и логове са зададени |
 | M1-04 | Hostname за func среда, Traefik labels и TLS | DNS от собственика; само labels на новите контейнери | Валиден TLS; отвън са достъпни само `/` и `/api`; internal портът не отговаря; старият Dashboard работи |
 | M1-05 | CI build на `api`, `dashboard` и `backup` към GHCR | `.github/workflows/images.yml` | Images са с digest; няма secret в layers; build не зависи от VPS |
 | M1-06 | Secrets и PostgreSQL в func среда | `/opt/crypto-ai/func/secrets`, volume `crypto_pg17_func` | Mode 0400; PG 17, UTF-8, ICU, UTC; данните остават след пресъздаване на контейнера |

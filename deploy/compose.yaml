@@ -57,6 +57,13 @@ services:
     networks: [db, edge]
     # The internal API is bound only to the Docker bridge address: n8n reaches it, the internet cannot. The token guards it.
     ports: ["${INTERNAL_BIND:?}:8081"]
+    labels: # list form on purpose: Compose does not fill variables in label names
+      - "traefik.enable=${PUBLIC:-false}"
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_edge"
+      - "traefik.http.routers.crypto-api-${INSTANCE}.rule=Host(`${PUBLIC_HOST:-}`) && PathPrefix(`/api/`)"
+      - "traefik.http.routers.crypto-api-${INSTANCE}.entrypoints=websecure"
+      - "traefik.http.routers.crypto-api-${INSTANCE}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.crypto-api-${INSTANCE}.loadbalancer.server.port=8080"
     healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8081/healthz"], interval: 30s, timeout: 5s, retries: 3, start_period: 10s}
     mem_limit: 192m
     cpus: 0.5
@@ -65,6 +72,13 @@ services:
     image: ${IMAGE_DASHBOARD:?}
     tmpfs: ["/tmp:mode=1777,size=16m"]
     networks: [edge]
+    labels: # list form on purpose: Compose does not fill variables in label names
+      - "traefik.enable=${PUBLIC:-false}"
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_edge"
+      - "traefik.http.routers.crypto-web-${INSTANCE}.rule=Host(`${PUBLIC_HOST:-}`)"
+      - "traefik.http.routers.crypto-web-${INSTANCE}.entrypoints=websecure"
+      - "traefik.http.routers.crypto-web-${INSTANCE}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.crypto-web-${INSTANCE}.loadbalancer.server.port=8080"
     healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/"], interval: 30s, timeout: 5s, retries: 3, start_period: 10s}
     mem_limit: 128m
     cpus: 0.25
