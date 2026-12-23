@@ -9,4 +9,4 @@ with o as (
  union all select 'foreign data',oid from pg_foreign_data_wrapper union all select 'foreign data',oid from pg_foreign_server union all select 'access method',oid from pg_am
  union all select 'default privilege',oid from pg_default_acl union all select 'large object',oid from pg_largeobject_metadata
 ), found as (select k,count(*) n from o where oid::bigint>=16384 group by k)
-select coalesce(string_agg(k||'='||n,', ' order by k),'empty') from found;
+select coalesce(string_agg(k||'='||n,', ' order by k),'empty') as target from found;

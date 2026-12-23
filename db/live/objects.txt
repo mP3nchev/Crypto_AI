@@ -1,0 +1,920 @@
+column crypto_b2.access_guard.digest position=1 type=text notnull=f identity=- generated=-
+column crypto_b2.access_guard.expires position=2 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b2.asset_tiers.rank_position position=3 type=integer notnull=t identity=- generated=-
+column crypto_b2.asset_tiers.scan_cycle_id position=2 type=character varying(50) notnull=t identity=- generated=-
+column crypto_b2.asset_tiers.symbol position=1 type=text notnull=t identity=- generated=-
+column crypto_b2.asset_tiers.tier position=4 type=integer notnull=t identity=- generated=-
+column crypto_b2.conflicts.at_time position=5 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b2.conflicts.id position=1 type=bigint notnull=t identity=a generated=-
+column crypto_b2.conflicts.scan_cycle_id position=2 type=text notnull=f identity=- generated=-
+column crypto_b2.conflicts.stage position=4 type=text notnull=f identity=- generated=-
+column crypto_b2.conflicts.symbol position=3 type=text notnull=f identity=- generated=-
+column crypto_b2.crypto_symbols.id position=1 type=integer notnull=t identity=a generated=-
+column crypto_b2.crypto_symbols.is_active position=3 type=boolean notnull=f identity=- generated=-
+column crypto_b2.crypto_symbols.quote_volume position=5 type=numeric notnull=f identity=- generated=-
+column crypto_b2.crypto_symbols.rank_position position=4 type=integer notnull=f identity=- generated=-
+column crypto_b2.crypto_symbols.symbol position=2 type=character varying(20) notnull=t identity=- generated=-
+column crypto_b2.crypto_symbols.t position=6 type=bigint notnull=f identity=- generated=-
+column crypto_b2.raw_candles_data.interval position=3 type=text notnull=t identity=- generated=-
+column crypto_b2.raw_candles_data.ohlcv position=5 type=jsonb notnull=t identity=- generated=-
+column crypto_b2.raw_candles_data.open_time position=4 type=bigint notnull=t identity=- generated=-
+column crypto_b2.raw_candles_data.symbol position=2 type=character varying(20) notnull=t identity=- generated=-
+column crypto_b2.raw_candles_data.symbol_id position=1 type=integer notnull=f identity=- generated=-
+column crypto_b2.scan_cycles.candidates position=7 type=jsonb notnull=t identity=- generated=-
+column crypto_b2.scan_cycles.expected_symbols position=5 type=integer notnull=f identity=- generated=-
+column crypto_b2.scan_cycles.finished_at position=9 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b2.scan_cycles.metrics position=10 type=jsonb notnull=f identity=- generated=-
+column crypto_b2.scan_cycles.run_id position=3 type=text notnull=t identity=- generated=-
+column crypto_b2.scan_cycles.scan_cycle_id position=1 type=character varying(50) notnull=t identity=- generated=-
+column crypto_b2.scan_cycles.selection position=6 type=jsonb notnull=f identity=- generated=-
+column crypto_b2.scan_cycles.started_at position=8 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b2.scan_cycles.status position=4 type=text notnull=t identity=- generated=-
+column crypto_b2.scan_cycles.t position=2 type=bigint notnull=t identity=- generated=-
+column crypto_b2.scan_results.created_at position=6 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b2.scan_results.cycle_timestamp position=5 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b2.scan_results.decision_snapshot position=8 type=jsonb notnull=f identity=- generated=-
+column crypto_b2.scan_results.id position=1 type=integer notnull=t identity=a generated=-
+column crypto_b2.scan_results.input_hash position=9 type=text notnull=t identity=- generated=-
+column crypto_b2.scan_results.input_snapshot position=7 type=jsonb notnull=t identity=- generated=-
+column crypto_b2.scan_results.scan_cycle_id position=4 type=character varying(50) notnull=f identity=- generated=-
+column crypto_b2.scan_results.symbol position=3 type=character varying(20) notnull=t identity=- generated=-
+column crypto_b2.scan_results.symbol_id position=2 type=integer notnull=t identity=- generated=-
+column crypto_b4.asset_tiers.rank_position position=3 type=integer notnull=t identity=- generated=-
+column crypto_b4.asset_tiers.scan_cycle_id position=2 type=character varying(50) notnull=t identity=- generated=-
+column crypto_b4.asset_tiers.symbol position=1 type=text notnull=t identity=- generated=-
+column crypto_b4.asset_tiers.tier position=4 type=integer notnull=t identity=- generated=-
+column crypto_b4.conflicts.at_time position=5 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.conflicts.id position=1 type=bigint notnull=t identity=a generated=-
+column crypto_b4.conflicts.scan_cycle_id position=2 type=text notnull=f identity=- generated=-
+column crypto_b4.conflicts.stage position=4 type=text notnull=f identity=- generated=-
+column crypto_b4.conflicts.symbol position=3 type=text notnull=f identity=- generated=-
+column crypto_b4.crypto_symbols.id position=1 type=integer notnull=t identity=a generated=-
+column crypto_b4.crypto_symbols.is_active position=3 type=boolean notnull=f identity=- generated=-
+column crypto_b4.crypto_symbols.quote_volume position=5 type=numeric notnull=f identity=- generated=-
+column crypto_b4.crypto_symbols.rank_position position=4 type=integer notnull=f identity=- generated=-
+column crypto_b4.crypto_symbols.symbol position=2 type=character varying(20) notnull=t identity=- generated=-
+column crypto_b4.crypto_symbols.t position=6 type=bigint notnull=f identity=- generated=-
+column crypto_b4.issued.available_at position=12 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.issued.config_version position=7 type=text notnull=f identity=- generated=-
+column crypto_b4.issued.decision_at position=3 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.issued.entry_expires_at position=13 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.issued.exchange position=8 type=text notnull=f identity=- generated=-
+column crypto_b4.issued.market position=9 type=text notnull=f identity=- generated=-
+column crypto_b4.issued.payload position=4 type=jsonb notnull=f identity=- generated=-
+column crypto_b4.issued.run_id position=5 type=text notnull=f identity=- generated=-
+column crypto_b4.issued.scan_cycle_id position=1 type=character varying(50) notnull=f identity=- generated=-
+column crypto_b4.issued.score_snapshot position=11 type=jsonb notnull=f identity=- generated=-
+column crypto_b4.issued.strategy_version position=6 type=text notnull=f identity=- generated=-
+column crypto_b4.issued.symbol position=2 type=text notnull=f identity=- generated=-
+column crypto_b4.issued.timeframe position=10 type=text notnull=f identity=- generated=-
+column crypto_b4.raw_candles_data.interval position=3 type=text notnull=t identity=- generated=-
+column crypto_b4.raw_candles_data.ohlcv position=5 type=jsonb notnull=t identity=- generated=-
+column crypto_b4.raw_candles_data.open_time position=4 type=bigint notnull=t identity=- generated=-
+column crypto_b4.raw_candles_data.symbol position=2 type=character varying(20) notnull=t identity=- generated=-
+column crypto_b4.raw_candles_data.symbol_id position=1 type=integer notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.available_at position=11 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.candidates position=7 type=jsonb notnull=t identity=- generated=-
+column crypto_b4.scan_cycles.expected_symbols position=5 type=integer notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.finished_at position=9 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.metrics position=10 type=jsonb notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.pending position=12 type=jsonb notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.run_id position=3 type=text notnull=t identity=- generated=-
+column crypto_b4.scan_cycles.scan_cycle_id position=1 type=character varying(50) notnull=t identity=- generated=-
+column crypto_b4.scan_cycles.selection position=6 type=jsonb notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.started_at position=8 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.scan_cycles.status position=4 type=text notnull=t identity=- generated=-
+column crypto_b4.scan_cycles.t position=2 type=bigint notnull=t identity=- generated=-
+column crypto_b4.scan_results.created_at position=6 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b4.scan_results.cycle_timestamp position=5 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b4.scan_results.decision_snapshot position=8 type=jsonb notnull=f identity=- generated=-
+column crypto_b4.scan_results.id position=1 type=integer notnull=t identity=a generated=-
+column crypto_b4.scan_results.input_hash position=9 type=text notnull=t identity=- generated=-
+column crypto_b4.scan_results.input_snapshot position=7 type=jsonb notnull=t identity=- generated=-
+column crypto_b4.scan_results.scan_cycle_id position=4 type=character varying(50) notnull=f identity=- generated=-
+column crypto_b4.scan_results.symbol position=3 type=character varying(20) notnull=t identity=- generated=-
+column crypto_b4.scan_results.symbol_id position=2 type=integer notnull=t identity=- generated=-
+column crypto_b4.telegram_signals.config_version position=7 type=text notnull=f identity=- generated=s
+column crypto_b4.telegram_signals.decision_at position=3 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b4.telegram_signals.exchange position=8 type=text notnull=f identity=- generated=s
+column crypto_b4.telegram_signals.market position=9 type=text notnull=f identity=- generated=s
+column crypto_b4.telegram_signals.payload position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_b4.telegram_signals.run_id position=5 type=text notnull=f identity=- generated=s
+column crypto_b4.telegram_signals.scan_cycle_id position=1 type=character varying(50) notnull=t identity=- generated=-
+column crypto_b4.telegram_signals.score_snapshot position=11 type=jsonb notnull=f identity=- generated=s
+column crypto_b4.telegram_signals.strategy_version position=6 type=text notnull=f identity=- generated=s
+column crypto_b4.telegram_signals.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_b4.telegram_signals.timeframe position=10 type=text notnull=f identity=- generated=s
+column crypto_b5.funding_windows.feed position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.funding_windows.hi position=4 type=bigint notnull=t identity=- generated=-
+column crypto_b5.funding_windows.lo position=3 type=bigint notnull=t identity=- generated=-
+column crypto_b5.funding_windows.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.c position=9 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_candles.feed position=14 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.h position=7 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_candles.kind position=3 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.l position=8 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_candles.market position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.o position=6 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_candles.open_time position=5 type=bigint notnull=t identity=- generated=-
+column crypto_b5.paper_candles.quote_volume position=11 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_candles.received_at position=13 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_candles.source position=12 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.tf position=4 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_candles.v position=10 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_config.balance position=4 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.cursor_ms position=13 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_config.enabled position=2 type=boolean notnull=t identity=- generated=-
+column crypto_b5.paper_config.fee position=5 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.initial_capital position=3 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.leverage position=7 type=integer notnull=t identity=- generated=-
+column crypto_b5.paper_config.max_open position=11 type=integer notnull=t identity=- generated=-
+column crypto_b5.paper_config.paused position=14 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_config.per_trade position=8 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.portfolio_limit position=9 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.run_id position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_config.side_limit position=10 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.since_at position=15 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b5.paper_config.slip position=6 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_config.version position=12 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_equity.as_of position=2 type=bigint notnull=t identity=- generated=-
+column crypto_b5.paper_equity.balance position=3 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_equity.equity position=4 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_equity.free position=5 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_equity.margin position=6 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_equity.run_id position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_funding.at_ms position=3 type=bigint notnull=t identity=- generated=-
+column crypto_b5.paper_funding.feed position=8 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_funding.mark position=5 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_funding.market position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_funding.rate position=4 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_funding.received_at position=7 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_funding.source position=6 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_funding.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_monitor_runs.earliest_gap position=9 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.errors position=11 type=integer notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.finished_at position=5 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.id position=1 type=uuid notnull=t identity=- generated=-
+column crypto_b5.paper_monitor_runs.probe position=3 type=boolean notnull=t identity=- generated=-
+column crypto_b5.paper_monitor_runs.records position=10 type=integer notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.result position=12 type=jsonb notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.run_id position=2 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.scheduled_for position=13 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.started_at position=4 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_monitor_runs.status position=8 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_monitor_runs.targets position=7 type=jsonb notnull=t identity=- generated=-
+column crypto_b5.paper_monitor_runs.until_ms position=6 type=bigint notnull=t identity=- generated=-
+column crypto_b5.paper_portfolio_summary.balance position=2 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.cursor_ms position=3 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.equity position=7 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.free position=8 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.hourly_equity position=6 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.last_hour position=5 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.margin position=9 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.max_drawdown position=10 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.paused position=4 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_portfolio_summary.run_id position=1 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_position_events.at_ms position=3 type=bigint notnull=t identity=- generated=-
+column crypto_b5.paper_position_events.detail position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_b5.paper_position_events.event_key position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_position_events.signal_id position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.available_at position=19 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_positions.book_review position=35 type=boolean notnull=f identity=- generated=-
+column crypto_b5.paper_positions.boundary_ms position=18 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.closed_ms position=42 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.config_version position=8 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_positions.cursor_ms position=22 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.data_status position=25 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.e position=11 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.entry_expires_at position=20 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.paper_positions.entry_fee position=34 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.entry_hi position=27 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.entry_lo position=26 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.exchange position=6 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_positions.exit_fees position=38 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_positions.first_ms position=21 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.funding_usd position=39 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_positions.gross position=37 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_positions.margin position=33 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.market position=5 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.min_notional position=16 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.min_qty position=15 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.model_entry_ms position=28 type=bigint notnull=f identity=- generated=-
+column crypto_b5.paper_positions.net_r position=41 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.next_tp position=43 type=integer notnull=t identity=- generated=-
+column crypto_b5.paper_positions.other_costs position=40 type=numeric notnull=t identity=- generated=-
+column crypto_b5.paper_positions.pnl position=36 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.priority position=9 type=integer notnull=f identity=- generated=-
+column crypto_b5.paper_positions.qty position=30 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.reason position=24 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_positions.remaining position=31 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.risk position=32 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.run_id position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.scan_cycle_id position=3 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.side position=10 type=integer notnull=f identity=- generated=-
+column crypto_b5.paper_positions.signal_id position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.sl position=12 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.source position=17 type=jsonb notnull=t identity=- generated=-
+column crypto_b5.paper_positions.status position=23 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.step_size position=14 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.symbol position=4 type=text notnull=t identity=- generated=-
+column crypto_b5.paper_positions.tp1 position=13 type=numeric notnull=f identity=- generated=-
+column crypto_b5.paper_positions.version position=7 type=text notnull=f identity=- generated=-
+column crypto_b5.paper_positions.x position=29 type=numeric notnull=f identity=- generated=-
+column crypto_b5.proof_parts.job position=1 type=uuid notnull=t identity=- generated=-
+column crypto_b5.proof_parts.part position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_b5.proof_parts.start_ms position=3 type=bigint notnull=t identity=- generated=-
+column crypto_b5.proof_parts.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.receipts.added position=4 type=integer notnull=f identity=- generated=-
+column crypto_b5.receipts.gap position=6 type=bigint notnull=f identity=- generated=-
+column crypto_b5.receipts.job position=1 type=uuid notnull=t identity=- generated=-
+column crypto_b5.receipts.problem position=5 type=text notnull=f identity=- generated=-
+column crypto_b5.receipts.seq position=2 type=integer notnull=t identity=- generated=-
+column crypto_b5.receipts.signature position=3 type=text notnull=f identity=- generated=-
+column crypto_b5.run_origin.initial_state position=2 type=jsonb notnull=t identity=- generated=-
+column crypto_b5.run_origin.signal_id position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.trade_proof.feed position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.trade_proof.lo position=3 type=bigint notnull=t identity=- generated=-
+column crypto_b5.trade_proof.received_at position=5 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b5.trade_proof.rows0 position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_b5.trade_proof.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_b5.unresolved.lo position=3 type=bigint notnull=f identity=- generated=-
+column crypto_b5.unresolved.prior position=4 type=text notnull=f identity=- generated=-
+column crypto_b5.unresolved.reason position=5 type=text notnull=f identity=- generated=-
+column crypto_b5.unresolved.run_id position=1 type=text notnull=t identity=- generated=-
+column crypto_b5.unresolved.scenarios position=6 type=text[] notnull=f identity=- generated=-
+column crypto_b5.unresolved.signal_id position=2 type=text notnull=f identity=- generated=-
+column crypto_b7.calls.batch_no position=4 type=integer notnull=t identity=- generated=-
+column crypto_b7.calls.binance position=5 type=integer notnull=t identity=- generated=-
+column crypto_b7.calls.cycle position=1 type=text notnull=t identity=- generated=-
+column crypto_b7.calls.owner_id position=2 type=text notnull=t identity=- generated=-
+column crypto_b7.calls.retries position=7 type=integer notnull=t identity=- generated=-
+column crypto_b7.calls.step position=3 type=text notnull=t identity=- generated=-
+column crypto_b7.calls.taapi position=6 type=integer notnull=t identity=- generated=-
+column crypto_b7.cash_events.at_ms position=3 type=bigint notnull=f identity=- generated=-
+column crypto_b7.cash_events.detail position=4 type=jsonb notnull=f identity=- generated=-
+column crypto_b7.cash_events.event_key position=2 type=text notnull=f identity=- generated=-
+column crypto_b7.cash_events.fees position=6 type=numeric notnull=f identity=- generated=-
+column crypto_b7.cash_events.funding position=7 type=numeric notnull=f identity=- generated=-
+column crypto_b7.cash_events.gross position=5 type=numeric notnull=f identity=- generated=-
+column crypto_b7.cash_events.net position=8 type=numeric notnull=f identity=- generated=-
+column crypto_b7.cash_events.signal_id position=1 type=text notnull=f identity=- generated=-
+column crypto_b7.evidence.issue position=4 type=text notnull=f identity=- generated=-
+column crypto_b7.evidence.job position=1 type=uuid notnull=t identity=- generated=-
+column crypto_b7.evidence.rows0 position=3 type=jsonb notnull=f identity=- generated=-
+column crypto_b7.evidence.seq position=2 type=integer notnull=t identity=- generated=-
+column crypto_b7.observations.atr_pct position=3 type=numeric notnull=f identity=- generated=-
+column crypto_b7.observations.symbol position=1 type=character varying(20) notnull=f identity=- generated=-
+column crypto_b7.observations.t position=2 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.configured_starts position=10 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.credential_expires position=11 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.cursor_ms position=2 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.delayed position=6 type=boolean notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.gaps position=8 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.last_ok position=4 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.last_processed position=5 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.missed_31d position=7 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.paused position=3 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.run_id position=1 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_health_v.unresolved position=9 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.allocations position=30 type=text[] notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.available_at position=19 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.band position=15 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.book_review position=40 type=boolean notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.clear position=41 type=boolean notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.closed_ms position=24 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.config_version position=6 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.cycle position=17 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.data_status position=8 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.direction position=11 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.e position=25 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.eligible position=42 type=boolean notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.entry_expires_at position=20 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.entry_hi position=23 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.entry_lo position=22 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.estimated_net_rr position=43 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.fees position=35 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.funding_usd position=36 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.gross position=34 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.model_entry_ms position=21 type=bigint notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.net_r position=39 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.other_costs position=37 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.pnl position=38 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.qty position=32 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.reason position=9 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.regime position=13 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.remaining position=33 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.run_id position=1 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.scan_cycle_id position=3 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.score position=14 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.signal_id position=2 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.sl position=26 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.status position=7 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.structure position=16 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.symbol position=4 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.tier position=12 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.timeframe position=10 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.tp1 position=27 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.tp2 position=28 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.tp3 position=29 type=numeric notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.version position=5 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.volatility position=18 type=text notnull=f identity=- generated=-
+column crypto_b7.paper_positions_v.x position=31 type=numeric notnull=f identity=- generated=-
+column crypto_b7.reader.singleton position=1 type=boolean notnull=t identity=- generated=-
+column crypto_b7.reader.user_id position=2 type=uuid notnull=t identity=- generated=-
+column crypto_b7.schedule_log.due position=2 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b7.schedule_log.errors position=7 type=integer notnull=f identity=- generated=-
+column crypto_b7.schedule_log.kind position=1 type=text notnull=f identity=- generated=-
+column crypto_b7.schedule_log.requests position=5 type=integer notnull=f identity=- generated=-
+column crypto_b7.schedule_log.retries position=6 type=integer notnull=f identity=- generated=-
+column crypto_b7.schedule_log.seconds position=4 type=numeric notnull=f identity=- generated=-
+column crypto_b7.schedule_log.status position=3 type=text notnull=f identity=- generated=-
+column crypto_b7.schedule_origin.kind position=1 type=text notnull=t identity=- generated=-
+column crypto_b7.schedule_origin.since_at position=2 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b7.slot_leases.cycle position=1 type=text notnull=t identity=- generated=-
+column crypto_b7.slot_leases.heartbeat position=4 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b7.slot_leases.owner_id position=2 type=text notnull=t identity=- generated=-
+column crypto_b7.slot_leases.started position=3 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_b7.tech3_slots.due position=2 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.errors position=7 type=integer notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.job position=6 type=uuid notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.kind position=1 type=text notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.metrics position=5 type=jsonb notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.scan_cycle_id position=4 type=character varying(50) notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.status position=3 type=text notnull=f identity=- generated=-
+column crypto_b7.tech3_slots.until_ms position=8 type=bigint notnull=f identity=- generated=-
+column crypto_skip.funding_windows.feed position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.funding_windows.hi position=4 type=bigint notnull=t identity=- generated=-
+column crypto_skip.funding_windows.lo position=3 type=bigint notnull=t identity=- generated=-
+column crypto_skip.funding_windows.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.c position=9 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_candles.feed position=14 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.h position=7 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_candles.kind position=3 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.l position=8 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_candles.market position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.o position=6 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_candles.open_time position=5 type=bigint notnull=t identity=- generated=-
+column crypto_skip.paper_candles.quote_volume position=11 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_candles.received_at position=13 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_candles.source position=12 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.tf position=4 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_candles.v position=10 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_config.balance position=4 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.cursor_ms position=13 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_config.enabled position=2 type=boolean notnull=t identity=- generated=-
+column crypto_skip.paper_config.fee position=5 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.initial_capital position=3 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.leverage position=7 type=integer notnull=t identity=- generated=-
+column crypto_skip.paper_config.max_open position=11 type=integer notnull=t identity=- generated=-
+column crypto_skip.paper_config.paused position=14 type=text notnull=f identity=- generated=-
+column crypto_skip.paper_config.per_trade position=8 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.portfolio_limit position=9 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.run_id position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_config.side_limit position=10 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.since_at position=15 type=timestamp with time zone notnull=t identity=- generated=-
+column crypto_skip.paper_config.slip position=6 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_config.version position=12 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_equity.as_of position=2 type=bigint notnull=t identity=- generated=-
+column crypto_skip.paper_equity.balance position=3 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_equity.equity position=4 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_equity.free position=5 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_equity.margin position=6 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_equity.run_id position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_funding.at_ms position=3 type=bigint notnull=t identity=- generated=-
+column crypto_skip.paper_funding.feed position=8 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_funding.mark position=5 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_funding.market position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_funding.rate position=4 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_funding.received_at position=7 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_funding.source position=6 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_funding.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_monitor_runs.earliest_gap position=9 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.errors position=11 type=integer notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.finished_at position=5 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.id position=1 type=uuid notnull=t identity=- generated=-
+column crypto_skip.paper_monitor_runs.probe position=3 type=boolean notnull=t identity=- generated=-
+column crypto_skip.paper_monitor_runs.records position=10 type=integer notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.result position=12 type=jsonb notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.run_id position=2 type=text notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.scheduled_for position=13 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.started_at position=4 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_monitor_runs.status position=8 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_monitor_runs.targets position=7 type=jsonb notnull=t identity=- generated=-
+column crypto_skip.paper_monitor_runs.until_ms position=6 type=bigint notnull=t identity=- generated=-
+column crypto_skip.paper_position_events.at_ms position=3 type=bigint notnull=t identity=- generated=-
+column crypto_skip.paper_position_events.detail position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_skip.paper_position_events.event_key position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_position_events.signal_id position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.available_at position=19 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_positions.book_review position=35 type=boolean notnull=f identity=- generated=-
+column crypto_skip.paper_positions.boundary_ms position=18 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.closed_ms position=42 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.config_version position=8 type=text notnull=f identity=- generated=-
+column crypto_skip.paper_positions.cursor_ms position=22 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.data_status position=25 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.e position=11 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.entry_expires_at position=20 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.paper_positions.entry_fee position=34 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.entry_hi position=27 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.entry_lo position=26 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.exchange position=6 type=text notnull=f identity=- generated=-
+column crypto_skip.paper_positions.exit_fees position=38 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_positions.first_ms position=21 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.funding_usd position=39 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_positions.gross position=37 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_positions.margin position=33 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.market position=5 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.min_notional position=16 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.min_qty position=15 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.model_entry_ms position=28 type=bigint notnull=f identity=- generated=-
+column crypto_skip.paper_positions.net_r position=41 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.next_tp position=43 type=integer notnull=t identity=- generated=-
+column crypto_skip.paper_positions.other_costs position=40 type=numeric notnull=t identity=- generated=-
+column crypto_skip.paper_positions.pnl position=36 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.priority position=9 type=integer notnull=f identity=- generated=-
+column crypto_skip.paper_positions.qty position=30 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.reason position=24 type=text notnull=f identity=- generated=-
+column crypto_skip.paper_positions.remaining position=31 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.risk position=32 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.run_id position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.scan_cycle_id position=3 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.side position=10 type=integer notnull=f identity=- generated=-
+column crypto_skip.paper_positions.signal_id position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.sl position=12 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.source position=17 type=jsonb notnull=t identity=- generated=-
+column crypto_skip.paper_positions.status position=23 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.step_size position=14 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.symbol position=4 type=text notnull=t identity=- generated=-
+column crypto_skip.paper_positions.tp1 position=13 type=numeric notnull=f identity=- generated=-
+column crypto_skip.paper_positions.version position=7 type=text notnull=f identity=- generated=-
+column crypto_skip.paper_positions.x position=29 type=numeric notnull=f identity=- generated=-
+column crypto_skip.proof_parts.job position=1 type=uuid notnull=t identity=- generated=-
+column crypto_skip.proof_parts.part position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_skip.proof_parts.start_ms position=3 type=bigint notnull=t identity=- generated=-
+column crypto_skip.proof_parts.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.receipts.added position=4 type=integer notnull=f identity=- generated=-
+column crypto_skip.receipts.gap position=6 type=bigint notnull=f identity=- generated=-
+column crypto_skip.receipts.job position=1 type=uuid notnull=t identity=- generated=-
+column crypto_skip.receipts.problem position=5 type=text notnull=f identity=- generated=-
+column crypto_skip.receipts.seq position=2 type=integer notnull=t identity=- generated=-
+column crypto_skip.receipts.signature position=3 type=text notnull=f identity=- generated=-
+column crypto_skip.requests.job position=1 type=uuid notnull=t identity=- generated=-
+column crypto_skip.requests.request_id position=3 type=bigint notnull=f identity=- generated=-
+column crypto_skip.requests.seq position=2 type=integer notnull=t identity=- generated=-
+column crypto_skip.trade_proof.feed position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.trade_proof.lo position=3 type=bigint notnull=t identity=- generated=-
+column crypto_skip.trade_proof.received_at position=5 type=timestamp with time zone notnull=f identity=- generated=-
+column crypto_skip.trade_proof.rows0 position=4 type=jsonb notnull=t identity=- generated=-
+column crypto_skip.trade_proof.symbol position=2 type=text notnull=t identity=- generated=-
+column crypto_skip.unresolved.lo position=3 type=bigint notnull=f identity=- generated=-
+column crypto_skip.unresolved.prior position=4 type=text notnull=f identity=- generated=-
+column crypto_skip.unresolved.reason position=5 type=text notnull=f identity=- generated=-
+column crypto_skip.unresolved.run_id position=1 type=text notnull=t identity=- generated=-
+column crypto_skip.unresolved.scenarios position=6 type=text[] notnull=f identity=- generated=-
+column crypto_skip.unresolved.signal_id position=2 type=text notnull=f identity=- generated=-
+constraint crypto_b2.asset_tiers asset_tiers_pkey valid=t PRIMARY KEY (symbol, scan_cycle_id)
+constraint crypto_b2.asset_tiers asset_tiers_rank_position_check valid=t CHECK (((rank_position >= 1) AND (rank_position <= 5)))
+constraint crypto_b2.asset_tiers asset_tiers_scan_cycle_id_fkey valid=t FOREIGN KEY (scan_cycle_id) REFERENCES crypto_b2.scan_cycles(scan_cycle_id)
+constraint crypto_b2.asset_tiers asset_tiers_tier_check valid=t CHECK ((tier = 1))
+constraint crypto_b2.crypto_symbols crypto_symbols_pkey valid=t PRIMARY KEY (id)
+constraint crypto_b2.crypto_symbols crypto_symbols_symbol_key valid=t UNIQUE (symbol)
+constraint crypto_b2.raw_candles_data raw_candles_data_pkey valid=t PRIMARY KEY (symbol, "interval", open_time)
+constraint crypto_b2.raw_candles_data raw_candles_data_symbol_id_fkey valid=t FOREIGN KEY (symbol_id) REFERENCES crypto_b2.crypto_symbols(id)
+constraint crypto_b2.scan_cycles scan_cycles_pkey valid=t PRIMARY KEY (scan_cycle_id)
+constraint crypto_b2.scan_cycles scan_cycles_run_id_check valid=t CHECK ((run_id = 'b2'::text))
+constraint crypto_b2.scan_cycles scan_cycles_t_check valid=t CHECK (((t % (7200000)::bigint) = 0))
+constraint crypto_b2.scan_cycles scan_cycles_t_key valid=t UNIQUE (t)
+constraint crypto_b2.scan_results scan_results_pkey valid=t PRIMARY KEY (id)
+constraint crypto_b2.scan_results scan_results_scan_cycle_id_fkey valid=t FOREIGN KEY (scan_cycle_id) REFERENCES crypto_b2.scan_cycles(scan_cycle_id)
+constraint crypto_b2.scan_results scan_results_symbol_cycle_timestamp_key valid=t UNIQUE (symbol, cycle_timestamp)
+constraint crypto_b2.scan_results scan_results_symbol_id_fkey valid=t FOREIGN KEY (symbol_id) REFERENCES crypto_b2.crypto_symbols(id)
+constraint crypto_b2.scan_results scan_results_symbol_id_scan_cycle_id_key valid=t UNIQUE (symbol_id, scan_cycle_id)
+constraint crypto_b4.asset_tiers asset_tiers_pkey valid=t PRIMARY KEY (symbol, scan_cycle_id)
+constraint crypto_b4.asset_tiers asset_tiers_rank_position_check valid=t CHECK (((rank_position >= 1) AND (rank_position <= 5)))
+constraint crypto_b4.asset_tiers asset_tiers_scan_cycle_id_fkey valid=t FOREIGN KEY (scan_cycle_id) REFERENCES crypto_b4.scan_cycles(scan_cycle_id)
+constraint crypto_b4.asset_tiers asset_tiers_tier_check valid=t CHECK ((tier = 1))
+constraint crypto_b4.crypto_symbols crypto_symbols_pkey valid=t PRIMARY KEY (id)
+constraint crypto_b4.crypto_symbols crypto_symbols_symbol_key valid=t UNIQUE (symbol)
+constraint crypto_b4.raw_candles_data raw_candles_data_pkey valid=t PRIMARY KEY (symbol, "interval", open_time)
+constraint crypto_b4.raw_candles_data raw_candles_data_symbol_id_fkey valid=t FOREIGN KEY (symbol_id) REFERENCES crypto_b4.crypto_symbols(id)
+constraint crypto_b4.scan_cycles scan_cycles_pkey valid=t PRIMARY KEY (scan_cycle_id)
+constraint crypto_b4.scan_cycles scan_cycles_run_id_check valid=t CHECK ((run_id = 'b4'::text))
+constraint crypto_b4.scan_cycles scan_cycles_t_check valid=t CHECK (((t % (7200000)::bigint) = 0))
+constraint crypto_b4.scan_cycles scan_cycles_t_key valid=t UNIQUE (t)
+constraint crypto_b4.scan_results scan_results_pkey valid=t PRIMARY KEY (id)
+constraint crypto_b4.scan_results scan_results_scan_cycle_id_fkey valid=t FOREIGN KEY (scan_cycle_id) REFERENCES crypto_b4.scan_cycles(scan_cycle_id)
+constraint crypto_b4.scan_results scan_results_symbol_cycle_timestamp_key valid=t UNIQUE (symbol, cycle_timestamp)
+constraint crypto_b4.scan_results scan_results_symbol_id_fkey valid=t FOREIGN KEY (symbol_id) REFERENCES crypto_b4.crypto_symbols(id)
+constraint crypto_b4.scan_results scan_results_symbol_id_scan_cycle_id_key valid=t UNIQUE (symbol_id, scan_cycle_id)
+constraint crypto_b4.telegram_signals telegram_signals_check valid=t CHECK ((((payload ->> 'symbol'::text) = symbol) AND ((payload ->> 'scan_cycle_id'::text) = (scan_cycle_id)::text) AND (((payload ->> 'tier'::text))::integer = 1)))
+constraint crypto_b4.telegram_signals telegram_signals_pkey valid=t PRIMARY KEY (scan_cycle_id, symbol)
+constraint crypto_b4.telegram_signals telegram_signals_scan_cycle_id_fkey valid=t FOREIGN KEY (scan_cycle_id) REFERENCES crypto_b4.scan_cycles(scan_cycle_id)
+constraint crypto_b5.funding_windows funding_windows_pkey valid=t PRIMARY KEY (feed, symbol, lo, hi)
+constraint crypto_b5.paper_candles paper_candles_check valid=t CHECK (((l > (0)::numeric) AND (l <= LEAST(o, c)) AND (GREATEST(o, c) <= h) AND (v >= (0)::numeric) AND (quote_volume >= (0)::numeric)))
+constraint crypto_b5.paper_candles paper_candles_feed_check valid=t CHECK ((feed = ANY (ARRAY['MONITOR'::text, 'PROBE'::text])))
+constraint crypto_b5.paper_candles paper_candles_kind_check valid=t CHECK ((kind = ANY (ARRAY['trade'::text, 'mark'::text])))
+constraint crypto_b5.paper_candles paper_candles_open_time_check valid=t CHECK (((open_time % (60000)::bigint) = 0))
+constraint crypto_b5.paper_candles paper_candles_pkey valid=t PRIMARY KEY (feed, market, symbol, kind, tf, open_time)
+constraint crypto_b5.paper_config paper_config_initial_capital_check valid=t CHECK ((initial_capital > (0)::numeric))
+constraint crypto_b5.paper_config paper_config_leverage_check valid=t CHECK ((leverage = 1))
+constraint crypto_b5.paper_config paper_config_pkey valid=t PRIMARY KEY (run_id)
+constraint crypto_b5.paper_equity paper_equity_pkey valid=t PRIMARY KEY (run_id, as_of)
+constraint crypto_b5.paper_equity paper_equity_run_id_fkey valid=t FOREIGN KEY (run_id) REFERENCES crypto_b5.paper_config(run_id)
+constraint crypto_b5.paper_funding paper_funding_feed_check valid=t CHECK ((feed = ANY (ARRAY['MONITOR'::text, 'PROBE'::text])))
+constraint crypto_b5.paper_funding paper_funding_mark_check valid=t CHECK ((mark > (0)::numeric))
+constraint crypto_b5.paper_funding paper_funding_pkey valid=t PRIMARY KEY (feed, market, symbol, at_ms)
+constraint crypto_b5.paper_monitor_runs paper_monitor_runs_pkey valid=t PRIMARY KEY (id)
+constraint crypto_b5.paper_monitor_runs paper_monitor_runs_run_id_fkey valid=t FOREIGN KEY (run_id) REFERENCES crypto_b5.paper_config(run_id)
+constraint crypto_b5.paper_position_events paper_position_events_check valid=t CHECK (((split_part(event_key, ':'::text, 1) <> ALL (ARRAY['FUNDING'::text, 'DATA_GAP'::text])) OR (split_part(event_key, ':'::text, 2) = (at_ms)::text)))
+constraint crypto_b5.paper_position_events paper_position_events_event_key_check valid=t CHECK ((event_key ~ '^(TP[123]|STOP|CLOSED|TIMEOUT|OPENED|PENDING|EXPIRED|SKIPPED|REJECTED|AMBIGUOUS|FUNDING:[0-9]+|DATA_GAP:[0-9]+)$'::text))
+constraint crypto_b5.paper_position_events paper_position_events_pkey valid=t PRIMARY KEY (signal_id, event_key)
+constraint crypto_b5.paper_position_events paper_position_events_signal_id_fkey valid=t FOREIGN KEY (signal_id) REFERENCES crypto_b5.paper_positions(signal_id)
+constraint crypto_b5.paper_positions paper_positions_check valid=t CHECK (((qty > (0)::numeric) AND (remaining >= (0)::numeric) AND (remaining <= qty)))
+constraint crypto_b5.paper_positions paper_positions_data_status_check valid=t CHECK ((data_status = ANY (ARRAY['OK'::text, 'DATA_GAP'::text])))
+constraint crypto_b5.paper_positions paper_positions_pkey valid=t PRIMARY KEY (signal_id)
+constraint crypto_b5.paper_positions paper_positions_run_id_fkey valid=t FOREIGN KEY (run_id) REFERENCES crypto_b5.paper_config(run_id)
+constraint crypto_b5.paper_positions paper_positions_run_id_scan_cycle_id_symbol_key valid=t UNIQUE (run_id, scan_cycle_id, symbol)
+constraint crypto_b5.paper_positions paper_positions_status_check valid=t CHECK ((status = ANY (ARRAY['QUEUED'::text, 'PENDING'::text, 'EXPIRED'::text, 'AMBIGUOUS'::text, 'OPEN'::text, 'CLOSED'::text, 'REJECTED'::text, 'SKIPPED'::text])))
+constraint crypto_b5.proof_parts proof_parts_job_fkey valid=t FOREIGN KEY (job) REFERENCES crypto_b5.paper_monitor_runs(id)
+constraint crypto_b5.proof_parts proof_parts_pkey valid=t PRIMARY KEY (job, symbol, start_ms)
+constraint crypto_b5.receipts receipts_job_fkey valid=t FOREIGN KEY (job) REFERENCES crypto_b5.paper_monitor_runs(id)
+constraint crypto_b5.receipts receipts_pkey valid=t PRIMARY KEY (job, seq)
+constraint crypto_b5.run_origin run_origin_pkey valid=t PRIMARY KEY (signal_id)
+constraint crypto_b5.run_origin run_origin_signal_id_fkey valid=t FOREIGN KEY (signal_id) REFERENCES crypto_b5.paper_positions(signal_id)
+constraint crypto_b5.trade_proof trade_proof_pkey valid=t PRIMARY KEY (feed, symbol, lo)
+constraint crypto_b5.unresolved unresolved_pkey valid=t PRIMARY KEY (run_id)
+constraint crypto_b5.unresolved unresolved_run_id_fkey valid=t FOREIGN KEY (run_id) REFERENCES crypto_b5.paper_config(run_id)
+constraint crypto_b5.unresolved unresolved_signal_id_fkey valid=t FOREIGN KEY (signal_id) REFERENCES crypto_b5.paper_positions(signal_id)
+constraint crypto_b7.calls calls_binance_check valid=t CHECK ((binance >= 0))
+constraint crypto_b7.calls calls_pkey valid=t PRIMARY KEY (cycle, owner_id, step, batch_no)
+constraint crypto_b7.calls calls_retries_check valid=t CHECK ((retries >= 0))
+constraint crypto_b7.calls calls_taapi_check valid=t CHECK ((taapi >= 0))
+constraint crypto_b7.evidence evidence_pkey valid=t PRIMARY KEY (job, seq)
+constraint crypto_b7.reader reader_pkey valid=t PRIMARY KEY (singleton)
+constraint crypto_b7.reader reader_singleton_check valid=t CHECK (singleton)
+constraint crypto_b7.reader reader_user_id_fkey valid=t FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+constraint crypto_b7.reader reader_user_id_key valid=t UNIQUE (user_id)
+constraint crypto_b7.schedule_origin schedule_origin_kind_check valid=t CHECK ((kind = ANY (ARRAY['scan'::text, 'monitor'::text])))
+constraint crypto_b7.schedule_origin schedule_origin_pkey valid=t PRIMARY KEY (kind)
+constraint crypto_b7.slot_leases slot_leases_pkey valid=t PRIMARY KEY (cycle)
+constraint crypto_skip.funding_windows funding_windows_pkey valid=t PRIMARY KEY (feed, symbol, lo, hi)
+constraint crypto_skip.paper_candles paper_candles_check valid=t CHECK (((l > (0)::numeric) AND (l <= LEAST(o, c)) AND (GREATEST(o, c) <= h) AND (v >= (0)::numeric) AND (quote_volume >= (0)::numeric)))
+constraint crypto_skip.paper_candles paper_candles_feed_check valid=t CHECK ((feed = ANY (ARRAY['MONITOR'::text, 'PROBE'::text])))
+constraint crypto_skip.paper_candles paper_candles_kind_check valid=t CHECK ((kind = ANY (ARRAY['trade'::text, 'mark'::text])))
+constraint crypto_skip.paper_candles paper_candles_open_time_check valid=t CHECK (((open_time % (60000)::bigint) = 0))
+constraint crypto_skip.paper_candles paper_candles_pkey valid=t PRIMARY KEY (feed, market, symbol, kind, tf, open_time)
+constraint crypto_skip.paper_config paper_config_initial_capital_check valid=t CHECK ((initial_capital > (0)::numeric))
+constraint crypto_skip.paper_config paper_config_leverage_check valid=t CHECK ((leverage = 1))
+constraint crypto_skip.paper_config paper_config_pkey valid=t PRIMARY KEY (run_id)
+constraint crypto_skip.paper_equity paper_equity_pkey valid=t PRIMARY KEY (run_id, as_of)
+constraint crypto_skip.paper_funding paper_funding_feed_check valid=t CHECK ((feed = ANY (ARRAY['MONITOR'::text, 'PROBE'::text])))
+constraint crypto_skip.paper_funding paper_funding_mark_check valid=t CHECK ((mark > (0)::numeric))
+constraint crypto_skip.paper_funding paper_funding_pkey valid=t PRIMARY KEY (feed, market, symbol, at_ms)
+constraint crypto_skip.paper_monitor_runs paper_monitor_runs_pkey valid=t PRIMARY KEY (id)
+constraint crypto_skip.paper_position_events paper_position_events_check valid=t CHECK (((split_part(event_key, ':'::text, 1) <> ALL (ARRAY['FUNDING'::text, 'DATA_GAP'::text])) OR (split_part(event_key, ':'::text, 2) = (at_ms)::text)))
+constraint crypto_skip.paper_position_events paper_position_events_event_key_check valid=t CHECK ((event_key ~ '^(TP[123]|STOP|CLOSED|TIMEOUT|OPENED|PENDING|EXPIRED|SKIPPED|REJECTED|AMBIGUOUS|FUNDING:[0-9]+|DATA_GAP:[0-9]+)$'::text))
+constraint crypto_skip.paper_position_events paper_position_events_pkey valid=t PRIMARY KEY (signal_id, event_key)
+constraint crypto_skip.paper_positions paper_positions_check valid=t CHECK (((qty > (0)::numeric) AND (remaining >= (0)::numeric) AND (remaining <= qty)))
+constraint crypto_skip.paper_positions paper_positions_data_status_check valid=t CHECK ((data_status = ANY (ARRAY['OK'::text, 'DATA_GAP'::text])))
+constraint crypto_skip.paper_positions paper_positions_pkey valid=t PRIMARY KEY (signal_id)
+constraint crypto_skip.paper_positions paper_positions_run_id_scan_cycle_id_symbol_key valid=t UNIQUE (run_id, scan_cycle_id, symbol)
+constraint crypto_skip.paper_positions paper_positions_status_check valid=t CHECK ((status = ANY (ARRAY['QUEUED'::text, 'PENDING'::text, 'EXPIRED'::text, 'AMBIGUOUS'::text, 'OPEN'::text, 'CLOSED'::text, 'REJECTED'::text, 'SKIPPED'::text])))
+constraint crypto_skip.proof_parts proof_parts_pkey valid=t PRIMARY KEY (job, symbol, start_ms)
+constraint crypto_skip.receipts receipts_pkey valid=t PRIMARY KEY (job, seq)
+constraint crypto_skip.requests requests_pkey valid=t PRIMARY KEY (job, seq)
+constraint crypto_skip.requests requests_request_id_key valid=t UNIQUE (request_id)
+constraint crypto_skip.trade_proof trade_proof_pkey valid=t PRIMARY KEY (feed, symbol, lo)
+constraint crypto_skip.unresolved unresolved_pkey valid=t PRIMARY KEY (run_id)
+default crypto_b2.conflicts.at_time = clock_timestamp()
+default crypto_b2.scan_cycles.candidates = '{}'::jsonb
+default crypto_b2.scan_cycles.started_at = clock_timestamp()
+default crypto_b2.scan_cycles.status = 'RUNNING'::text
+default crypto_b2.scan_results.created_at = clock_timestamp()
+default crypto_b4.conflicts.at_time = clock_timestamp()
+default crypto_b4.scan_cycles.candidates = '{}'::jsonb
+default crypto_b4.scan_cycles.started_at = clock_timestamp()
+default crypto_b4.scan_cycles.status = 'RUNNING'::text
+default crypto_b4.scan_results.created_at = clock_timestamp()
+default crypto_b4.telegram_signals.config_version = (payload ->> 'config_version'::text)
+default crypto_b4.telegram_signals.decision_at = clock_timestamp()
+default crypto_b4.telegram_signals.exchange = (payload ->> 'exchange'::text)
+default crypto_b4.telegram_signals.market = (payload ->> 'market'::text)
+default crypto_b4.telegram_signals.run_id = (payload ->> 'run_id'::text)
+default crypto_b4.telegram_signals.score_snapshot = (payload -> 'score_snapshot'::text)
+default crypto_b4.telegram_signals.strategy_version = (payload ->> 'strategy_version'::text)
+default crypto_b4.telegram_signals.timeframe = (payload ->> 'timeframe'::text)
+default crypto_b5.paper_candles.feed = 'MONITOR'::text
+default crypto_b5.paper_candles.market = 'USDM'::text
+default crypto_b5.paper_candles.received_at = clock_timestamp()
+default crypto_b5.paper_candles.tf = '1m'::text
+default crypto_b5.paper_config.balance = 1000
+default crypto_b5.paper_config.enabled = true
+default crypto_b5.paper_config.fee = 0.00055
+default crypto_b5.paper_config.initial_capital = 1000
+default crypto_b5.paper_config.leverage = 1
+default crypto_b5.paper_config.max_open = 10
+default crypto_b5.paper_config.per_trade = 0.0025
+default crypto_b5.paper_config.portfolio_limit = 0.01
+default crypto_b5.paper_config.side_limit = 0.0075
+default crypto_b5.paper_config.since_at = clock_timestamp()
+default crypto_b5.paper_config.slip = 0.0005
+default crypto_b5.paper_config.version = 'B5.1'::text
+default crypto_b5.paper_funding.feed = 'MONITOR'::text
+default crypto_b5.paper_funding.market = 'USDM'::text
+default crypto_b5.paper_funding.received_at = clock_timestamp()
+default crypto_b5.paper_monitor_runs.errors = 0
+default crypto_b5.paper_monitor_runs.id = gen_random_uuid()
+default crypto_b5.paper_monitor_runs.records = 0
+default crypto_b5.paper_monitor_runs.started_at = clock_timestamp()
+default crypto_b5.paper_monitor_runs.status = 'RUNNING'::text
+default crypto_b5.paper_monitor_runs.targets = '[]'::jsonb
+default crypto_b5.paper_position_events.detail = '{}'::jsonb
+default crypto_b5.paper_positions.data_status = 'OK'::text
+default crypto_b5.paper_positions.exchange = 'binancefutures'::text
+default crypto_b5.paper_positions.exit_fees = 0
+default crypto_b5.paper_positions.funding_usd = 0
+default crypto_b5.paper_positions.gross = 0
+default crypto_b5.paper_positions.market = 'USDM'::text
+default crypto_b5.paper_positions.next_tp = 1
+default crypto_b5.paper_positions.other_costs = 0
+default crypto_b5.trade_proof.received_at = clock_timestamp()
+default crypto_b7.reader.singleton = true
+default crypto_skip.paper_candles.feed = 'MONITOR'::text
+default crypto_skip.paper_candles.market = 'USDM'::text
+default crypto_skip.paper_candles.received_at = clock_timestamp()
+default crypto_skip.paper_candles.tf = '1m'::text
+default crypto_skip.paper_config.balance = 1000
+default crypto_skip.paper_config.enabled = true
+default crypto_skip.paper_config.fee = 0.00055
+default crypto_skip.paper_config.initial_capital = 1000
+default crypto_skip.paper_config.leverage = 1
+default crypto_skip.paper_config.max_open = 10
+default crypto_skip.paper_config.per_trade = 0.0025
+default crypto_skip.paper_config.portfolio_limit = 0.01
+default crypto_skip.paper_config.side_limit = 0.0075
+default crypto_skip.paper_config.since_at = clock_timestamp()
+default crypto_skip.paper_config.slip = 0.0005
+default crypto_skip.paper_config.version = 'B5.1'::text
+default crypto_skip.paper_funding.feed = 'MONITOR'::text
+default crypto_skip.paper_funding.market = 'USDM'::text
+default crypto_skip.paper_funding.received_at = clock_timestamp()
+default crypto_skip.paper_monitor_runs.errors = 0
+default crypto_skip.paper_monitor_runs.id = gen_random_uuid()
+default crypto_skip.paper_monitor_runs.records = 0
+default crypto_skip.paper_monitor_runs.started_at = clock_timestamp()
+default crypto_skip.paper_monitor_runs.status = 'RUNNING'::text
+default crypto_skip.paper_monitor_runs.targets = '[]'::jsonb
+default crypto_skip.paper_position_events.detail = '{}'::jsonb
+default crypto_skip.paper_positions.data_status = 'OK'::text
+default crypto_skip.paper_positions.exchange = 'binancefutures'::text
+default crypto_skip.paper_positions.exit_fees = 0
+default crypto_skip.paper_positions.funding_usd = 0
+default crypto_skip.paper_positions.gross = 0
+default crypto_skip.paper_positions.market = 'USDM'::text
+default crypto_skip.paper_positions.next_tp = 1
+default crypto_skip.paper_positions.other_costs = 0
+default crypto_skip.trade_proof.received_at = clock_timestamp()
+depends view crypto_b4.issued on crypto_b4.scan_cycles
+depends view crypto_b4.issued on crypto_b4.telegram_signals
+depends view crypto_b5.paper_portfolio_summary on crypto_b5.paper_candles
+depends view crypto_b5.paper_portfolio_summary on crypto_b5.paper_config
+depends view crypto_b5.paper_portfolio_summary on crypto_b5.paper_equity
+depends view crypto_b5.paper_portfolio_summary on crypto_b5.paper_positions
+depends view crypto_b7.cash_events on crypto_b5.paper_position_events
+depends view crypto_b7.observations on crypto_b4.scan_cycles
+depends view crypto_b7.observations on crypto_b4.scan_results
+depends view crypto_b7.paper_health_v on crypto_b2.access_guard
+depends view crypto_b7.paper_health_v on crypto_b5.paper_config
+depends view crypto_b7.paper_health_v on crypto_b5.paper_monitor_runs
+depends view crypto_b7.paper_health_v on crypto_b5.paper_positions
+depends view crypto_b7.paper_health_v on crypto_b7.schedule_log
+depends view crypto_b7.paper_health_v on crypto_b7.schedule_origin
+depends view crypto_b7.paper_health_v on function crypto_b5.ms(timestamp with time zone)
+depends view crypto_b7.paper_positions_v on crypto_b4.raw_candles_data
+depends view crypto_b7.paper_positions_v on crypto_b5.paper_config
+depends view crypto_b7.paper_positions_v on crypto_b5.paper_monitor_runs
+depends view crypto_b7.paper_positions_v on crypto_b5.paper_positions
+depends view crypto_b7.paper_positions_v on crypto_b7.observations
+depends view crypto_b7.schedule_log on crypto_b4.scan_cycles
+depends view crypto_b7.schedule_log on crypto_b5.paper_monitor_runs
+depends view crypto_b7.schedule_log on crypto_b7.schedule_origin
+depends view crypto_b7.schedule_log on function crypto_b5.ms(timestamp with time zone)
+depends view crypto_b7.schedule_log on function crypto_b7.slots(date)
+depends view crypto_b7.tech3_slots on crypto_b4.scan_cycles
+depends view crypto_b7.tech3_slots on crypto_b5.paper_monitor_runs
+depends view crypto_b7.tech3_slots on function crypto_b5.ms(timestamp with time zone)
+depends view crypto_b7.tech3_slots on function crypto_b7.slots(date)
+function crypto_b2.dispatch(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path="" body=1642fb7f94f69f263daa7c855c065d81
+function crypto_b2.dispatch_b7(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path="" body=f9410ec33ee662d7403007e6df1e78ce
+function crypto_b2.dispatch_v2(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b2, pg_catalog body=d0fb595f1306cea5460eaebd0714acf1
+function crypto_b2.get_scan_results_with_symbols(p_scan_cycle_id text) returns TABLE(id integer, symbol_id integer, symbol character varying, scan_cycle_id character varying, scan_time timestamp with time zone, scan_date date, cycle_timestamp timestamp with time zone, rank_position integer, cs_volume numeric, rsi_2h numeric, macd_value_2h numeric, macd_signal_2h numeric, macd_histogram_2h numeric, adx_2h numeric, ema_200_2h numeric, ema_20_2h numeric, ema_50_2h numeric, stochrsi_k_2h numeric, stochrsi_d_2h numeric, willr_2h numeric, mfi_2h numeric, rsi_1h numeric, macd_value_1h numeric, macd_signal_1h numeric, macd_histogram_1h numeric, vwap_1h numeric, obv_1h numeric, atr_1h numeric, bbw_1h numeric, ema_20_1h numeric, ema_50_1h numeric, stochrsi_k_1h numeric, stochrsi_d_1h numeric, willr_15m numeric, rsi_15m numeric, sma_20 numeric, open_price numeric, close_price numeric, high_price numeric, low_price numeric, volume numeric, candle_volume numeric, created_at timestamp with time zone) sql volatile=s definer=f strict=f parallel=u set=search_path=crypto_b2, pg_catalog body=44e8ed9dd02b9de7258a2164ec29cb27
+function crypto_b4.base_run(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b4, pg_catalog body=3f71376ecaa4455317525ae3e00cf68f
+function crypto_b4.control(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b4, pg_catalog body=3add7a4180c85d98a84246ca058aaca8
+function crypto_b4.get_scan_results_with_symbols(p_scan_cycle_id text) returns TABLE(id integer, symbol_id integer, symbol character varying, scan_cycle_id character varying, scan_time timestamp with time zone, scan_date date, cycle_timestamp timestamp with time zone, rank_position integer, cs_volume numeric, rsi_2h numeric, macd_value_2h numeric, macd_signal_2h numeric, macd_histogram_2h numeric, adx_2h numeric, ema_200_2h numeric, ema_20_2h numeric, ema_50_2h numeric, stochrsi_k_2h numeric, stochrsi_d_2h numeric, willr_2h numeric, mfi_2h numeric, rsi_1h numeric, macd_value_1h numeric, macd_signal_1h numeric, macd_histogram_1h numeric, vwap_1h numeric, obv_1h numeric, atr_1h numeric, bbw_1h numeric, ema_20_1h numeric, ema_50_1h numeric, stochrsi_k_1h numeric, stochrsi_d_1h numeric, willr_15m numeric, rsi_15m numeric, sma_20 numeric, open_price numeric, close_price numeric, high_price numeric, low_price numeric, volume numeric, candle_volume numeric, created_at timestamp with time zone) sql volatile=s definer=f strict=f parallel=u set=search_path=crypto_b4, pg_catalog body=44e8ed9dd02b9de7258a2164ec29cb27
+function crypto_b4.replay_at(virtual_clock timestamp with time zone) returns SETOF crypto_b4.issued sql volatile=s definer=f strict=t parallel=u set=search_path="" body=dceb1ec4247b69d0273ff09c9328e555
+function crypto_b5.advance_portfolio(rid text, finish bigint) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=0aef9e2ca9ba3b530a845b25cda972b4
+function crypto_b5.cash_exit(sid text, kind text, at0 bigint, price numeric) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=9faa60ca616beeb2bf3a16fb98ae0102
+function crypto_b5.confirm_cycle() returns trigger plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=f0ddf4025346e0e86a9c6c1ba08efa19
+function crypto_b5.funding_cash(sid text, at0 bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=fb984e897bb4732476394087b86b4653
+function crypto_b5.ms(ts timestamp with time zone) returns bigint sql volatile=i definer=f strict=t parallel=u set=- body=7360436a902c1ddb0c0a96eacd4b4b8e
+function crypto_b5.paper_evaluate_positions(jid uuid) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=0fb2ff01d360c2648eb8c48e84690ebf
+function crypto_b5.paper_get_monitor_targets(probe_mode boolean DEFAULT false) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=88a46b4e4c6cd040c54c241793351b49
+function crypto_b5.paper_ingest_candles(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=b135e831d61bd62f268847dc23f5a9ac
+function crypto_b5.paper_open_position(id0 text, at0 bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=2063afc6dbe3fff41100c48835137138
+function crypto_b5.paper_recompute_position(src text, dst text, cut bigint, finish bigint) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=6c272129205da9aec5ffcedb57b55f5b
+function crypto_b5.price_step(sid text, at0 bigint, price numeric, gap_open boolean, timeout0 boolean DEFAULT false) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=f6e6cfbc7a7bd71313b54a2433053935
+function crypto_b5.proved(bar crypto_b5.paper_candles, rows0 jsonb) returns boolean plpgsql volatile=i definer=f strict=f parallel=u set=- body=70b518a3b20204fc34c6d1d32a432d0d
+function crypto_b5.queue_signal() returns trigger plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=55e5f3ed6d5577670a2b69bfd0f6de8b
+function crypto_b5.remember_origin() returns trigger plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=fa718a9b883038469c6aabab860b93d8
+function crypto_b5.settle_minute(sid text, t bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=0ec236a9c4201da33dc50c20c99d434b
+function crypto_b5.take_equity(rid text, at0 bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_b5, pg_catalog body=70a3eca4d14fffcf9db2b2dcca441152
+function crypto_b7.claim(p jsonb) returns text plpgsql volatile=v definer=f strict=f parallel=u set=search_path="" body=5b431e08fa289e0866a3d2ae9a232511
+function crypto_b7.report(rid text, ver text, sym text, dir text, day1 date, day2 date, tz text, dim text, page integer, detail_id text) returns jsonb plpgsql volatile=s definer=f strict=f parallel=u set=search_path=crypto_b7, pg_catalog body=a4fb2bbb59cc7ddee960330d33824cb2
+function crypto_b7.slots(d date) returns TABLE(kind text, due timestamp with time zone) sql volatile=i definer=f strict=f parallel=u set=search_path="" body=7d845d5c99fdb7ab64ff7839c94beba6
+function crypto_skip.advance_portfolio(rid text, finish bigint) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=0aef9e2ca9ba3b530a845b25cda972b4
+function crypto_skip.cash_exit(sid text, kind text, at0 bigint, price numeric) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=9faa60ca616beeb2bf3a16fb98ae0102
+function crypto_skip.evaluate(j uuid) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=607a51d1eaca5f2b0598bd762e264eb2
+function crypto_skip.finish_hour() returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=f6bacc8dff0c153882c94c7c8269d97a
+function crypto_skip.funding_cash(sid text, at0 bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=fb984e897bb4732476394087b86b4653
+function crypto_skip.ms(ts timestamp with time zone) returns bigint sql volatile=i definer=f strict=t parallel=u set=- body=7360436a902c1ddb0c0a96eacd4b4b8e
+function crypto_skip.paper_ingest_candles(p jsonb) returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=b135e831d61bd62f268847dc23f5a9ac
+function crypto_skip.paper_open_position(id0 text, at0 bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=2063afc6dbe3fff41100c48835137138
+function crypto_skip.plan() returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=b9040e46b4e7bd22fa770e6afb60e3ec
+function crypto_skip.price_step(sid text, at0 bigint, price numeric, gap_open boolean, timeout0 boolean DEFAULT false) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=f6e6cfbc7a7bd71313b54a2433053935
+function crypto_skip.proved(bar crypto_skip.paper_candles, rows0 jsonb) returns boolean plpgsql volatile=i definer=f strict=f parallel=u set=- body=70b518a3b20204fc34c6d1d32a432d0d
+function crypto_skip.settle_minute(sid text, t bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=0ec236a9c4201da33dc50c20c99d434b
+function crypto_skip.start_hour() returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=c369e1491a05a686c96fe78822c7d7b2
+function crypto_skip.take_equity(rid text, at0 bigint) returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=70a3eca4d14fffcf9db2b2dcca441152
+index crypto_b2.asset_tiers_pkey valid=t CREATE UNIQUE INDEX asset_tiers_pkey ON crypto_b2.asset_tiers USING btree (symbol, scan_cycle_id)
+index crypto_b2.crypto_symbols_pkey valid=t CREATE UNIQUE INDEX crypto_symbols_pkey ON crypto_b2.crypto_symbols USING btree (id)
+index crypto_b2.crypto_symbols_symbol_key valid=t CREATE UNIQUE INDEX crypto_symbols_symbol_key ON crypto_b2.crypto_symbols USING btree (symbol)
+index crypto_b2.raw_candles_data_pkey valid=t CREATE UNIQUE INDEX raw_candles_data_pkey ON crypto_b2.raw_candles_data USING btree (symbol, "interval", open_time)
+index crypto_b2.scan_cycles_pkey valid=t CREATE UNIQUE INDEX scan_cycles_pkey ON crypto_b2.scan_cycles USING btree (scan_cycle_id)
+index crypto_b2.scan_cycles_t_key valid=t CREATE UNIQUE INDEX scan_cycles_t_key ON crypto_b2.scan_cycles USING btree (t)
+index crypto_b2.scan_results_pkey valid=t CREATE UNIQUE INDEX scan_results_pkey ON crypto_b2.scan_results USING btree (id)
+index crypto_b2.scan_results_symbol_cycle_timestamp_key valid=t CREATE UNIQUE INDEX scan_results_symbol_cycle_timestamp_key ON crypto_b2.scan_results USING btree (symbol, cycle_timestamp)
+index crypto_b2.scan_results_symbol_id_scan_cycle_id_key valid=t CREATE UNIQUE INDEX scan_results_symbol_id_scan_cycle_id_key ON crypto_b2.scan_results USING btree (symbol_id, scan_cycle_id)
+index crypto_b4.asset_tiers_pkey valid=t CREATE UNIQUE INDEX asset_tiers_pkey ON crypto_b4.asset_tiers USING btree (symbol, scan_cycle_id)
+index crypto_b4.crypto_symbols_pkey valid=t CREATE UNIQUE INDEX crypto_symbols_pkey ON crypto_b4.crypto_symbols USING btree (id)
+index crypto_b4.crypto_symbols_symbol_key valid=t CREATE UNIQUE INDEX crypto_symbols_symbol_key ON crypto_b4.crypto_symbols USING btree (symbol)
+index crypto_b4.raw_candles_data_pkey valid=t CREATE UNIQUE INDEX raw_candles_data_pkey ON crypto_b4.raw_candles_data USING btree (symbol, "interval", open_time)
+index crypto_b4.scan_cycles_pkey valid=t CREATE UNIQUE INDEX scan_cycles_pkey ON crypto_b4.scan_cycles USING btree (scan_cycle_id)
+index crypto_b4.scan_cycles_t_key valid=t CREATE UNIQUE INDEX scan_cycles_t_key ON crypto_b4.scan_cycles USING btree (t)
+index crypto_b4.scan_results_pkey valid=t CREATE UNIQUE INDEX scan_results_pkey ON crypto_b4.scan_results USING btree (id)
+index crypto_b4.scan_results_symbol_cycle_timestamp_key valid=t CREATE UNIQUE INDEX scan_results_symbol_cycle_timestamp_key ON crypto_b4.scan_results USING btree (symbol, cycle_timestamp)
+index crypto_b4.scan_results_symbol_id_scan_cycle_id_key valid=t CREATE UNIQUE INDEX scan_results_symbol_id_scan_cycle_id_key ON crypto_b4.scan_results USING btree (symbol_id, scan_cycle_id)
+index crypto_b4.telegram_signals_pkey valid=t CREATE UNIQUE INDEX telegram_signals_pkey ON crypto_b4.telegram_signals USING btree (scan_cycle_id, symbol)
+index crypto_b5.funding_windows_pkey valid=t CREATE UNIQUE INDEX funding_windows_pkey ON crypto_b5.funding_windows USING btree (feed, symbol, lo, hi)
+index crypto_b5.live_symbol valid=t CREATE UNIQUE INDEX live_symbol ON crypto_b5.paper_positions USING btree (run_id, market, symbol) WHERE (status = ANY (ARRAY['PENDING'::text, 'OPEN'::text]))
+index crypto_b5.monitor_hour valid=t CREATE UNIQUE INDEX monitor_hour ON crypto_b5.paper_monitor_runs USING btree (run_id, scheduled_for) WHERE (scheduled_for IS NOT NULL)
+index crypto_b5.paper_candles_pkey valid=t CREATE UNIQUE INDEX paper_candles_pkey ON crypto_b5.paper_candles USING btree (feed, market, symbol, kind, tf, open_time)
+index crypto_b5.paper_config_pkey valid=t CREATE UNIQUE INDEX paper_config_pkey ON crypto_b5.paper_config USING btree (run_id)
+index crypto_b5.paper_equity_pkey valid=t CREATE UNIQUE INDEX paper_equity_pkey ON crypto_b5.paper_equity USING btree (run_id, as_of)
+index crypto_b5.paper_funding_pkey valid=t CREATE UNIQUE INDEX paper_funding_pkey ON crypto_b5.paper_funding USING btree (feed, market, symbol, at_ms)
+index crypto_b5.paper_monitor_runs_pkey valid=t CREATE UNIQUE INDEX paper_monitor_runs_pkey ON crypto_b5.paper_monitor_runs USING btree (id)
+index crypto_b5.paper_position_events_pkey valid=t CREATE UNIQUE INDEX paper_position_events_pkey ON crypto_b5.paper_position_events USING btree (signal_id, event_key)
+index crypto_b5.paper_positions_pkey valid=t CREATE UNIQUE INDEX paper_positions_pkey ON crypto_b5.paper_positions USING btree (signal_id)
+index crypto_b5.paper_positions_run_id_scan_cycle_id_symbol_key valid=t CREATE UNIQUE INDEX paper_positions_run_id_scan_cycle_id_symbol_key ON crypto_b5.paper_positions USING btree (run_id, scan_cycle_id, symbol)
+index crypto_b5.proof_parts_pkey valid=t CREATE UNIQUE INDEX proof_parts_pkey ON crypto_b5.proof_parts USING btree (job, symbol, start_ms)
+index crypto_b5.receipts_pkey valid=t CREATE UNIQUE INDEX receipts_pkey ON crypto_b5.receipts USING btree (job, seq)
+index crypto_b5.run_origin_pkey valid=t CREATE UNIQUE INDEX run_origin_pkey ON crypto_b5.run_origin USING btree (signal_id)
+index crypto_b5.trade_proof_pkey valid=t CREATE UNIQUE INDEX trade_proof_pkey ON crypto_b5.trade_proof USING btree (feed, symbol, lo)
+index crypto_b5.unresolved_pkey valid=t CREATE UNIQUE INDEX unresolved_pkey ON crypto_b5.unresolved USING btree (run_id)
+index crypto_b7.calls_pkey valid=t CREATE UNIQUE INDEX calls_pkey ON crypto_b7.calls USING btree (cycle, owner_id, step, batch_no)
+index crypto_b7.evidence_pkey valid=t CREATE UNIQUE INDEX evidence_pkey ON crypto_b7.evidence USING btree (job, seq)
+index crypto_b7.reader_pkey valid=t CREATE UNIQUE INDEX reader_pkey ON crypto_b7.reader USING btree (singleton)
+index crypto_b7.reader_user_id_key valid=t CREATE UNIQUE INDEX reader_user_id_key ON crypto_b7.reader USING btree (user_id)
+index crypto_b7.schedule_origin_pkey valid=t CREATE UNIQUE INDEX schedule_origin_pkey ON crypto_b7.schedule_origin USING btree (kind)
+index crypto_b7.slot_leases_pkey valid=t CREATE UNIQUE INDEX slot_leases_pkey ON crypto_b7.slot_leases USING btree (cycle)
+index crypto_skip.funding_windows_pkey valid=t CREATE UNIQUE INDEX funding_windows_pkey ON crypto_skip.funding_windows USING btree (feed, symbol, lo, hi)
+index crypto_skip.paper_candles_pkey valid=t CREATE UNIQUE INDEX paper_candles_pkey ON crypto_skip.paper_candles USING btree (feed, market, symbol, kind, tf, open_time)
+index crypto_skip.paper_config_pkey valid=t CREATE UNIQUE INDEX paper_config_pkey ON crypto_skip.paper_config USING btree (run_id)
+index crypto_skip.paper_equity_pkey valid=t CREATE UNIQUE INDEX paper_equity_pkey ON crypto_skip.paper_equity USING btree (run_id, as_of)
+index crypto_skip.paper_funding_pkey valid=t CREATE UNIQUE INDEX paper_funding_pkey ON crypto_skip.paper_funding USING btree (feed, market, symbol, at_ms)
+index crypto_skip.paper_monitor_runs_pkey valid=t CREATE UNIQUE INDEX paper_monitor_runs_pkey ON crypto_skip.paper_monitor_runs USING btree (id)
+index crypto_skip.paper_monitor_runs_run_id_scheduled_for_idx valid=t CREATE UNIQUE INDEX paper_monitor_runs_run_id_scheduled_for_idx ON crypto_skip.paper_monitor_runs USING btree (run_id, scheduled_for) WHERE (scheduled_for IS NOT NULL)
+index crypto_skip.paper_position_events_pkey valid=t CREATE UNIQUE INDEX paper_position_events_pkey ON crypto_skip.paper_position_events USING btree (signal_id, event_key)
+index crypto_skip.paper_positions_pkey valid=t CREATE UNIQUE INDEX paper_positions_pkey ON crypto_skip.paper_positions USING btree (signal_id)
+index crypto_skip.paper_positions_run_id_market_symbol_idx valid=t CREATE UNIQUE INDEX paper_positions_run_id_market_symbol_idx ON crypto_skip.paper_positions USING btree (run_id, market, symbol) WHERE (status = ANY (ARRAY['PENDING'::text, 'OPEN'::text]))
+index crypto_skip.paper_positions_run_id_scan_cycle_id_symbol_key valid=t CREATE UNIQUE INDEX paper_positions_run_id_scan_cycle_id_symbol_key ON crypto_skip.paper_positions USING btree (run_id, scan_cycle_id, symbol)
+index crypto_skip.proof_parts_pkey valid=t CREATE UNIQUE INDEX proof_parts_pkey ON crypto_skip.proof_parts USING btree (job, symbol, start_ms)
+index crypto_skip.receipts_pkey valid=t CREATE UNIQUE INDEX receipts_pkey ON crypto_skip.receipts USING btree (job, seq)
+index crypto_skip.requests_pkey valid=t CREATE UNIQUE INDEX requests_pkey ON crypto_skip.requests USING btree (job, seq)
+index crypto_skip.requests_request_id_key valid=t CREATE UNIQUE INDEX requests_request_id_key ON crypto_skip.requests USING btree (request_id)
+index crypto_skip.trade_proof_pkey valid=t CREATE UNIQUE INDEX trade_proof_pkey ON crypto_skip.trade_proof USING btree (feed, symbol, lo)
+index crypto_skip.unresolved_pkey valid=t CREATE UNIQUE INDEX unresolved_pkey ON crypto_skip.unresolved USING btree (run_id)
+policy crypto_b7.reader own_reader
+rls crypto_b2.access_guard enabled=t forced=f
+rls crypto_b2.asset_tiers enabled=t forced=f
+rls crypto_b2.conflicts enabled=t forced=f
+rls crypto_b2.crypto_symbols enabled=t forced=f
+rls crypto_b2.raw_candles_data enabled=t forced=f
+rls crypto_b2.scan_cycles enabled=t forced=f
+rls crypto_b2.scan_results enabled=t forced=f
+rls crypto_b4.asset_tiers enabled=t forced=f
+rls crypto_b4.conflicts enabled=t forced=f
+rls crypto_b4.crypto_symbols enabled=t forced=f
+rls crypto_b4.raw_candles_data enabled=t forced=f
+rls crypto_b4.scan_cycles enabled=t forced=f
+rls crypto_b4.scan_results enabled=t forced=f
+rls crypto_b4.telegram_signals enabled=t forced=f
+rls crypto_b5.funding_windows enabled=t forced=f
+rls crypto_b5.paper_candles enabled=t forced=f
+rls crypto_b5.paper_config enabled=t forced=f
+rls crypto_b5.paper_equity enabled=t forced=f
+rls crypto_b5.paper_funding enabled=t forced=f
+rls crypto_b5.paper_monitor_runs enabled=t forced=f
+rls crypto_b5.paper_position_events enabled=t forced=f
+rls crypto_b5.paper_positions enabled=t forced=f
+rls crypto_b5.proof_parts enabled=t forced=f
+rls crypto_b5.receipts enabled=t forced=f
+rls crypto_b5.run_origin enabled=t forced=f
+rls crypto_b5.trade_proof enabled=t forced=f
+rls crypto_b5.unresolved enabled=t forced=f
+rls crypto_b7.calls enabled=t forced=f
+rls crypto_b7.evidence enabled=t forced=f
+rls crypto_b7.reader enabled=t forced=f
+rls crypto_b7.schedule_origin enabled=t forced=f
+rls crypto_b7.slot_leases enabled=t forced=f
+rls crypto_skip.funding_windows enabled=t forced=f
+rls crypto_skip.paper_candles enabled=t forced=f
+rls crypto_skip.paper_config enabled=t forced=f
+rls crypto_skip.paper_equity enabled=t forced=f
+rls crypto_skip.paper_funding enabled=t forced=f
+rls crypto_skip.paper_monitor_runs enabled=t forced=f
+rls crypto_skip.paper_position_events enabled=t forced=f
+rls crypto_skip.paper_positions enabled=t forced=f
+rls crypto_skip.proof_parts enabled=t forced=f
+rls crypto_skip.receipts enabled=t forced=f
+rls crypto_skip.requests enabled=t forced=f
+rls crypto_skip.trade_proof enabled=t forced=f
+rls crypto_skip.unresolved enabled=t forced=f
+schema crypto_b2
+schema crypto_b4
+schema crypto_b5
+schema crypto_b7
+schema crypto_skip
+sequence crypto_b2.conflicts_id_seq type=bigint start=1 increment=1 min=1 max=9223372036854775807 cycle=f owned=crypto_b2.conflicts.id
+sequence crypto_b2.crypto_symbols_id_seq type=integer start=1 increment=1 min=1 max=2147483647 cycle=f owned=crypto_b2.crypto_symbols.id
+sequence crypto_b2.scan_results_id_seq type=integer start=1 increment=1 min=1 max=2147483647 cycle=f owned=crypto_b2.scan_results.id
+sequence crypto_b4.conflicts_id_seq type=bigint start=1 increment=1 min=1 max=9223372036854775807 cycle=f owned=crypto_b4.conflicts.id
+sequence crypto_b4.crypto_symbols_id_seq type=integer start=1 increment=1 min=1 max=2147483647 cycle=f owned=crypto_b4.crypto_symbols.id
+sequence crypto_b4.scan_results_id_seq type=integer start=1 increment=1 min=1 max=2147483647 cycle=f owned=crypto_b4.scan_results.id
+table crypto_b2.access_guard kind=r persistence=p
+table crypto_b2.asset_tiers kind=r persistence=p
+table crypto_b2.conflicts kind=r persistence=p
+table crypto_b2.crypto_symbols kind=r persistence=p
+table crypto_b2.raw_candles_data kind=r persistence=p
+table crypto_b2.scan_cycles kind=r persistence=p
+table crypto_b2.scan_results kind=r persistence=p
+table crypto_b4.asset_tiers kind=r persistence=p
+table crypto_b4.conflicts kind=r persistence=p
+table crypto_b4.crypto_symbols kind=r persistence=p
+table crypto_b4.raw_candles_data kind=r persistence=p
+table crypto_b4.scan_cycles kind=r persistence=p
+table crypto_b4.scan_results kind=r persistence=p
+table crypto_b4.telegram_signals kind=r persistence=p
+table crypto_b5.funding_windows kind=r persistence=p
+table crypto_b5.paper_candles kind=r persistence=p
+table crypto_b5.paper_config kind=r persistence=p
+table crypto_b5.paper_equity kind=r persistence=p
+table crypto_b5.paper_funding kind=r persistence=p
+table crypto_b5.paper_monitor_runs kind=r persistence=p
+table crypto_b5.paper_position_events kind=r persistence=p
+table crypto_b5.paper_positions kind=r persistence=p
+table crypto_b5.proof_parts kind=r persistence=p
+table crypto_b5.receipts kind=r persistence=p
+table crypto_b5.run_origin kind=r persistence=p
+table crypto_b5.trade_proof kind=r persistence=p
+table crypto_b5.unresolved kind=r persistence=p
+table crypto_b7.calls kind=r persistence=p
+table crypto_b7.evidence kind=r persistence=p
+table crypto_b7.reader kind=r persistence=p
+table crypto_b7.schedule_origin kind=r persistence=p
+table crypto_b7.slot_leases kind=r persistence=p
+table crypto_skip.funding_windows kind=r persistence=p
+table crypto_skip.paper_candles kind=r persistence=p
+table crypto_skip.paper_config kind=r persistence=p
+table crypto_skip.paper_equity kind=r persistence=p
+table crypto_skip.paper_funding kind=r persistence=p
+table crypto_skip.paper_monitor_runs kind=r persistence=p
+table crypto_skip.paper_position_events kind=r persistence=p
+table crypto_skip.paper_positions kind=r persistence=p
+table crypto_skip.proof_parts kind=r persistence=p
+table crypto_skip.receipts kind=r persistence=p
+table crypto_skip.requests kind=r persistence=p
+table crypto_skip.trade_proof kind=r persistence=p
+table crypto_skip.unresolved kind=r persistence=p
+trigger crypto_b4.scan_cycles enabled=O CREATE TRIGGER paper_confirmation BEFORE UPDATE OF status ON crypto_b4.scan_cycles FOR EACH ROW EXECUTE FUNCTION crypto_b5.confirm_cycle()
+trigger crypto_b4.telegram_signals enabled=O CREATE TRIGGER paper_on_signal_insert AFTER INSERT ON crypto_b4.telegram_signals FOR EACH ROW EXECUTE FUNCTION crypto_b5.queue_signal()
+trigger crypto_b5.paper_positions enabled=O CREATE TRIGGER paper_origin AFTER INSERT OR UPDATE OF available_at ON crypto_b5.paper_positions FOR EACH ROW EXECUTE FUNCTION crypto_b5.remember_origin()
+view crypto_b4.issued options=security_invoker=true md5=98758377d8444513a2e186055998469a
+view crypto_b5.paper_portfolio_summary options=security_invoker=true md5=0d25755697e0bfd23c623aecb93ae753
+view crypto_b7.cash_events options=security_invoker=true md5=dbff0fd74c2d3f51e8664248e44f6e22
+view crypto_b7.observations options=security_invoker=true md5=2ccd648a6d02ab7d193b6222bbc6594d
+view crypto_b7.paper_health_v options=security_invoker=true md5=7411aba70b20819ef94d373982bfe0af
+view crypto_b7.paper_positions_v options=security_invoker=true md5=0f4135b23104b4b9f35d5d403ec7651e
+view crypto_b7.schedule_log options=security_invoker=true md5=cf04d363578d8ee76bac82dc2b7b47bf
+view crypto_b7.tech3_slots options=security_invoker=true md5=89da5d15b6bbd8d2725f27b4105650d5
