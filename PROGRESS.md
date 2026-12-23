@@ -213,11 +213,11 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | F2-03 | Проверка на всички граници на архивирания период | `DONE` (изолиран обхват): [доказателства](docs/vps-migration/A2_REMEDIATION.md) |
 | F2-04 | Сериализация и възстановяване на административни операции | `IN REVIEW` (F3-03): [доказателства](docs/vps-migration/A2_REMEDIATION.md) |
 | F2-05 | Синхронизация на спецификацията, плана, RUNBOOK и PROGRESS | `DONE` (изолиран обхват): [доказателства](docs/vps-migration/A2_REMEDIATION.md) |
-| F3-01 | Последователност на skip/finish при прекъсване | `NOT STARTED` |
-| F3-02 | До 5 връзки за роля при ротация на pools | `NOT STARTED` |
-| F3-03 | Ненулев код при неуспешно съгласуване на правата (F2-04) | `NOT STARTED` |
-| F3-04 | OpenAPI и тестове на статусите | `NOT STARTED` |
-| F3-05 | Успешни тежки jobs под товар | `NOT STARTED` |
+| F3-01 | Последователност на skip/finish при прекъсване | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
+| F3-02 | До 5 връзки за роля при ротация на pools | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
+| F3-03 | Ненулев код при неуспешно съгласуване на правата (F2-04) | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
+| F3-04 | OpenAPI и тестове на статусите | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
+| F3-05 | Успешни тежки jobs под товар | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
 
 1. От актуалния проверен HEAD на `opus/a2-fixes-stage3` с одита създайте `opus/f3-fixes-stage4-5`. Отделни commits за корекции с регресионни тестове, Етап 4, Етап 5 и отчети. Един нов Draft PR към `opus/a2-fixes-stage3`. Не променяйте #31 и #32.
 2. Изпълнете петте корекции по критериите на одита. Запишете SHA преди M4. Изпълнете M4-01–06 с локален временен n8n, неактивни копия, синтетични credentials и mock услуги. M4-07 е по избор. Подгответе симулация и процедура, без реална заявка. Реалното въвеждане на credential, публикация и нощни прозорци са извън разрешението.
@@ -240,3 +240,4 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | 23.12.2026 | Корекции F2-01–F2-05 в клон `opus/a2-fixes-stage3`, само със синтетични данни. [Отчет](docs/vps-migration/A2_REMEDIATION.md). A2 остава отворен. |
 | 23.12.2026 | Фаза 3 в същия клон, след изрично одобрение на собственика в сесията. Само изолирана среда. [Отчет](docs/vps-migration/PHASE_3_REPORT.md). Няма deployment и merge. |
 | 23.12.2026 | [Повторен A2 и одит на Етап 3](docs/vps-migration/AUDIT_PHASE_3.md) върху `aaba3f7` от [#32](https://github.com/mP3nchev/Crypto_AI/pull/32). CI 30/30. Възложени F3-01–05 и изолирани Етапи 4–5. Стоп преди Етап 6. |
+| 23.12.2026 | Корекции F3-01–F3-05 в клон `opus/f3-fixes-stage4-5`, код до `a882dea`. [Отчет](docs/vps-migration/PHASE_3_REMEDIATION.md). Следва Етап 4. |
