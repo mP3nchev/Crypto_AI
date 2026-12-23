@@ -5,7 +5,9 @@
 set -Eeuo pipefail
 umask 077
 put() { # put <file> <uid>; value on stdin
-  [[ -s "$1" ]] || { cat > "$1.new"; chown "$2:$2" "$1.new"; chmod 0400 "$1.new"; mv "$1.new" "$1"; echo "created $(basename "$1")"; }
+  # An unread pipe would end a second start with SIGPIPE, so an existing file still drains stdin.
+  if [[ -s "$1" ]]; then cat >/dev/null; return; fi
+  { cat > "$1.new"; chown "$2:$2" "$1.new"; chmod 0400 "$1.new"; mv "$1.new" "$1"; echo "created $(basename "$1")"; }
 }
 rnd() { head -c 32 /dev/urandom | base64 | tr -d '=+/\n' | cut -c1-40; }
 case ${1:-} in

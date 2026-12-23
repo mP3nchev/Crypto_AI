@@ -1,0 +1,97 @@
+# One file for every environment; the project name and the variables in env.example make them separate.
+# Must stay under 8192 characters (limit of the Hostinger Docker Manager).
+x-common: &common
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}
+services:
+  secrets: # one-shot: creates missing files, never overwrites
+    <<: *common
+    image: ${IMAGE_BACKUP:?}
+    restart: "no"
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    network_mode: none
+    environment: {AGE_RECIPIENT: "${AGE_RECIPIENT:-}", TEST_KEY: "${TEST_KEY:-no}"}
+    command: [/opt/backup/init.sh, secrets]
+    volumes: ["${SECRETS_DIR:?}:/secrets"]
+    mem_limit: 64m
+  postgres:
+    <<: *common
+    image: ${IMAGE_POSTGRES:?}
+    user: "999:999"
+    depends_on: {secrets: {condition: service_completed_successfully}}
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/superuser
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=en-US --locale=C.UTF-8 --encoding=UTF8 --data-checksums
+      TZ: UTC
+    command: [postgres, -c, shared_buffers=128MB, -c, max_connections=20, -c, work_mem=8MB, -c, timezone=UTC, -c, log_min_duration_statement=2000, -c, log_parameter_max_length=0, -c, log_parameter_max_length_on_error=0]
+    volumes: ["pg:/var/lib/postgresql/data", "${SECRETS_DIR}/postgres:/secrets:ro"]
+    tmpfs: ["/tmp:mode=1777,size=32m", "/var/run/postgresql:mode=0775,uid=999,gid=999,size=1m"]
+    shm_size: 128m
+    networks: [db]
+    healthcheck: {test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres], interval: 10s, timeout: 3s, retries: 6, start_period: 30s}
+    stop_grace_period: 60s
+    mem_limit: 512m
+    cpus: 1.0
+  roles: # one-shot: database and backup role
+    <<: *common
+    image: ${IMAGE_BACKUP}
+    restart: "no"
+    depends_on: {postgres: {condition: service_healthy}}
+    environment: {DATABASE: "${DATABASE:?}"}
+    command: [/opt/backup/init.sh, roles]
+    volumes: ["${SECRETS_DIR}/postgres:/secrets/postgres:ro", "${SECRETS_DIR}/backup:/secrets/backup:ro"]
+    tmpfs: ["/tmp:mode=1777,size=8m"]
+    networks: [db]
+    mem_limit: 64m
+  api:
+    <<: *common
+    image: ${IMAGE_API:?}
+    depends_on: {roles: {condition: service_completed_successfully}}
+    environment: {INSTANCE: "${INSTANCE:?}", DB_HOST: postgres, TOKEN_FILE: /secrets/internal_token}
+    volumes: ["${SECRETS_DIR}/api:/secrets:ro"]
+    networks: [db, edge]
+    # The internal API is bound only to the Docker bridge address: n8n reaches it, the internet cannot. The token guards it.
+    ports: ["${INTERNAL_BIND:?}:8081"]
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8081/healthz"], interval: 30s, timeout: 5s, retries: 3, start_period: 10s}
+    mem_limit: 192m
+    cpus: 0.5
+  dashboard:
+    <<: *common
+    image: ${IMAGE_DASHBOARD:?}
+    tmpfs: ["/tmp:mode=1777,size=16m"]
+    networks: [edge]
+    healthcheck: {test: [CMD, wget, -qO-, "http://127.0.0.1:8080/"], interval: 30s, timeout: 5s, retries: 3, start_period: 10s}
+    mem_limit: 128m
+    cpus: 0.25
+  backup:
+    <<: *common
+    image: ${IMAGE_BACKUP}
+    depends_on: {roles: {condition: service_completed_successfully}}
+    environment:
+      PGHOST: postgres
+      PGUSER: crypto_backup
+      PGPASSFILE: /secrets/pgpass
+      DATABASES: ${DATABASE}
+      AGE_RECIPIENTS: /secrets/recipients
+      RCLONE_CONFIG: /secrets/rclone.conf
+      REMOTE: ${BACKUP_REMOTE:-}
+      REQUIRE_OFFSITE: ${REQUIRE_OFFSITE:-true}
+      STATE_DIR: /state
+    volumes: ["state:/state", "${SECRETS_DIR}/backup:/secrets:ro"]
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    networks: [db, edge]
+    healthcheck: {test: [CMD, /opt/backup/health.sh], interval: 60s, timeout: 5s, retries: 2, start_period: 60s}
+    stop_grace_period: 30s
+    mem_limit: 256m
+    cpus: 0.5
+networks:
+  db: {internal: true}
+  edge: {}
+volumes:
+  pg: {name: "crypto_pg17_${INSTANCE}"}
+  state: {name: "crypto_backup_${INSTANCE}"}

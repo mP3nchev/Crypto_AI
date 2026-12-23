@@ -116,14 +116,14 @@ S3 и 6A могат да се застъпват: харнесът M6-01 зав�
 | ID | Задача | Обхват | Acceptance criteria |
 |---|---|---|---|
 | M1-01 | Преглед на ресурси, firewall, SSH, backups и свободни имена | VPS, само четене | Частен отчет до собственика; RAM и disk са над прага за спиране |
-| M1-02 | Установяване на n8n мрежата и възможността за заявки към вътрешен адрес | `docker network` metadata; кратък временен контейнер и ръчен тестов workflow без secrets | Името е известно; HTTP 200 от n8n контейнера към тестов alias; временните обекти са премахнати |
-| M1-03 | `deploy/compose.yaml`, `compose.func.yaml`, `env.example`, `RUNBOOK.md` | Нови файлове по spec, раздел 9 | `docker compose config` минава; няма published DB порт; limits, health и логове са зададени |
+| M1-02 | Установяване на вътрешен път от n8n към API | Кратък временен контейнер и ръчен тестов workflow без secrets | Избран е път по spec 7.3; HTTP 200 от n8n към тестовия адрес; временните обекти са премахнати |
+| M1-03 | `deploy/compose.yaml`, `compose.tls.yaml`, `env.example`, `RUNBOOK.md` | Нови файлове по spec, раздел 9 | `docker compose config` минава; няма published DB порт; limits, health и логове са зададени |
 | M1-04 | Hostname за func среда, Traefik labels и TLS | DNS от собственика; само labels на новите контейнери | Валиден TLS; отвън са достъпни само `/` и `/api`; internal портът не отговаря; старият Dashboard работи |
 | M1-05 | CI build на `api`, `dashboard` и `backup` към GHCR | `.github/workflows/images.yml` | Images са с digest; няма secret в layers; build не зависи от VPS |
-| M1-06 | Secrets и PostgreSQL в func среда | `/opt/crypto-ai/secrets`, volume `crypto_pg17_func` | Mode 0600; PG 17, UTF-8, ICU, UTC; данните остават след пресъздаване на контейнера |
+| M1-06 | Secrets и PostgreSQL в func среда | `/opt/crypto-ai/func/secrets`, volume `crypto_pg17_func` | Mode 0400; PG 17, UTF-8, ICU, UTC; данните остават след пресъздаване на контейнера |
 | M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | `deploy/backup/`; прозорец 3 часа, `LATE` над 4, `FAILED` над 6 | Успешно копие, checksum и restore в празен контейнер; тествани отказ на DB, отказ на upload, повреден файл, грешен ключ и просрочено копие; off-site е потвърден отделно от локалния тест |
 
-**Технически решения:** `postgres` е само в `db` мрежа. Само `api` влиза във външната мрежа на n8n. До готовността на приложението се използват малки placeholder images.
+**Технически решения:** `postgres` е само в `db` мрежа. Internal портът на `api` е само на адреса на `docker0`. До готовността на приложението се използват малки placeholder images.
 **Последователност:** M1-01 → M1-05 → M1-03 → M1-06 → M1-02 → M1-07, като M1-04 чака DNS. Проверката на backup не зависи от бъдещия `/healthz`: контейнерът има собствен health check. API чете същия статус чак в M3-03.
 **Тестове:** port scan отвън, рестарт на **новите** контейнери, OOM limit, ротация на логове.
 **Рискове и rollback:** спиране и премахване само на проект `crypto-ai-func`; volume се пази. Traefik и n8n не се рестартират.

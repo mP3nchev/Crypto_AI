@@ -8,6 +8,7 @@ RUN cd /t && unzip -qj rclone.zip '*/rclone' && tar -xzf age.tar.gz --strip-comp
 FROM postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
 COPY --from=tools /t/rclone /t/age /t/age-keygen /usr/local/bin/
 COPY --chmod=0755 backup/ /opt/backup/
+RUN install -d -o 999 -g 999 -m 0700 /state
 USER 999:999
 ENTRYPOINT []
 CMD ["/opt/backup/service.sh"]
