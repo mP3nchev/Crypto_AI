@@ -1,0 +1,18 @@
+# Objects of the running system that the baseline leaves out on purpose (TECHNICAL_SPEC 3.6). "<" = only in the running system.
+# Written by hand from the specification. A test never writes this file. Any other difference fails M2-02.
+# 1. crypto_b7.reader: the login of the Dashboard through Supabase Auth.
+< column crypto_b7.reader.singleton position=1 type=boolean notnull=t identity=- generated=-
+< column crypto_b7.reader.user_id position=2 type=uuid notnull=t identity=- generated=-
+< constraint crypto_b7.reader reader_pkey valid=t PRIMARY KEY (singleton)
+< constraint crypto_b7.reader reader_singleton_check valid=t CHECK (singleton)
+< constraint crypto_b7.reader reader_user_id_fkey valid=t FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+< constraint crypto_b7.reader reader_user_id_key valid=t UNIQUE (user_id)
+< default crypto_b7.reader.singleton = true
+# 2. The two functions on pg_net. api.skip_begin and api.skip_finish take their place; db/tests/equal.sh compares them.
+< function crypto_skip.finish_hour() returns jsonb plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=f6bacc8dff0c153882c94c7c8269d97a
+< function crypto_skip.start_hour() returns void plpgsql volatile=v definer=f strict=f parallel=u set=search_path=crypto_skip, pg_catalog body=c369e1491a05a686c96fe78822c7d7b2
+< index crypto_b7.reader_pkey valid=t CREATE UNIQUE INDEX reader_pkey ON crypto_b7.reader USING btree (singleton)
+< index crypto_b7.reader_user_id_key valid=t CREATE UNIQUE INDEX reader_user_id_key ON crypto_b7.reader USING btree (user_id)
+< policy crypto_b7.reader own_reader
+< rls crypto_b7.reader enabled=t forced=f
+< table crypto_b7.reader kind=r persistence=p
