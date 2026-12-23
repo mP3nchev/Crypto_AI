@@ -32,6 +32,9 @@ jobs:
           --label org.opencontainers.image.revision=$GITHUB_SHA .
       - name: No secret-like content in the added layers
         run: bash scripts/ci/check_image.sh "$IMAGE:$GITHUB_SHA"
+      - name: The backup image trusts the certificate of Google
+        if: matrix.name == 'backup'
+        run: docker run --rm "$IMAGE:$GITHUB_SHA" rclone copyurl --stdout https://www.googleapis.com/discovery/v1/apis/drive/v3/rest | grep -q '"drive:v3"'
       - name: The API refuses to start without its secrets
         if: matrix.name == 'api'
         run: docker run --rm "$IMAGE:$GITHUB_SHA" 2>&1 | grep -qx 'ERROR CONFIG_MISSING PUBLIC_ORIGIN'
