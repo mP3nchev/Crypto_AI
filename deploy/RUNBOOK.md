@@ -52,23 +52,42 @@ docker compose -p crypto-ai-func stop
 | `backup/recipients` | Публичен `age` ключ | Не е secret |
 | `backup/rclone.conf` | Достъп само до папката на Crypto AI; owner 999, mode 0400 | Нов credential |
 | `api/internal_token` | Bearer token за n8n | Нов файл, рестарт на `api`, нов token в n8n |
+| `backup/restore_proof` | Редът `PROOF …` от проверката на собственика | Нова проверка на изтеглено копие |
 
 `TEST_KEY=yes` създава временен частен ключ **на същия сървър**. Допустимо е само без реални данни.
+
+## Клас на данните
+
+`DATA_CLASS` е задължителна променлива. `test` е само за празни или синтетични данни и се отказва за production имена. При `real` `guard.sh` спира първия старт и всяко копие при: `TEST_KEY=yes`, останал `test.key`, `REQUIRE_OFFSITE=false`, липсващ или невалиден ключ на собственика, липсваща off-site цел или конфигурация.
+
+Валидният ключ не доказва, че собственикът може да го използва. Затова всеки off-site набор съдържа криптирано случайно число, а сървърът пази само неговия hash. Преди реални данни е нужно и:
+
+```bash
+docker exec <project>-backup-1 /opt/backup/guard.sh ready
+```
+
+Дотогава `health.sh` показва `UNPROVEN`.
+
+Преминаване на съществуваща тестова среда към новите images: добави `DATA_CLASS=test`. Работещата среда не е променяна.
 
 ## Включване на off-site backup
 
 1. Собственикът създава ключ на свое устройство с `age-keygen` и пази частния ключ на две места извън VPS.
-2. Отделен Google Drive достъп за Crypto AI с обхват само до собствените му файлове (`drive.file`). Не се ползват credentials на други проекти.
+2. Отделен Google Drive достъп за Crypto AI с обхват само до собствените му файлове (`drive.file`). Не се ползват credentials на други проекти. OAuth приложението трябва да е в състояние „In production“: в „Testing“ Google прекратява refresh token след 7 дни.
 3. `rclone.conf` се поставя в `SECRETS_DIR/backup/`.
-4. Променливи: `AGE_RECIPIENT=age1...`, `TEST_KEY=no`, `BACKUP_REMOTE=<remote>:crypto-ai/func`, `REQUIRE_OFFSITE=true`.
-5. Изтрий `backup/test.key` и старите локални копия, криптирани с тестовия ключ.
-6. Провери ръчно копие и възстановяване от изтегленото копие.
+4. Променливи: `AGE_RECIPIENT=age1...`, `TEST_KEY=no`, `DATA_CLASS=real`, `BACKUP_REMOTE=<remote>:crypto-ai/func`, `REQUIRE_OFFSITE=true`.
+5. Собственикът премахва `backup/test.key` и старите локални копия, криптирани с тестовия ключ.
+6. Провери ръчно копие и възстановяване от изтегленото копие на устройството с частния ключ (виж „Възстановяване“). Запиши отпечатания ред `PROOF …` в `backup/restore_proof` (owner 999, mode 0400) и пусни `guard.sh ready`.
 
 ```bash
 docker exec crypto-ai-func-backup-1 /opt/backup/backup.sh
 ```
 
 Резултатът трябва да съдържа `offsite=yes`.
+
+`rclone.conf` остава mount-нат само за четене. Access token изтича след около час и `rclone` иска да запише новия. Затова всяко копие работи с частно копие на конфигурацията в `/tmp` (tmpfs, 0600), което се изтрива накрая. Refresh token на Google не се сменя при обновяване, така че secret файлът остава валиден. При отнет достъп резултатът е `UPLOAD`, после `LATE` и `FAILED`.
+
+M1-07 е завършена едва след два различни **автоматични** прозореца с `offsite=yes`, вторият след изтичане на първия access token, и restore от изтегленото копие. Ръчен старт и ускореният CI тест не ги заменят.
 
 ## Състояние на backup
 
@@ -78,12 +97,14 @@ docker exec crypto-ai-func-backup-1 /opt/backup/health.sh
 
 | Отговор | Значение |
 |---|---|
-| `OK` | Потвърдено off-site копие до 4 часа |
+| `OK` | Реални данни, потвърдено off-site копие до 4 часа и валидно доказателство на собственика |
+| `UNPROVEN` | Копието е навреме, но `guard.sh ready` не минава |
+| `TEST_ONLY` | Off-site копие в тестова среда |
 | `LATE` | Над 4 часа |
 | `FAILED` | Над 6 часа или никога; контейнерът става `unhealthy` |
 | `LOCAL_ONLY` | Само локално копие. Допустимо само за тест. |
 
-Кодът на последната грешка е в `/state/status.json`: `DUMP_<база>`, `UPLOAD`, `RETENTION`, `RECIPIENT_MISSING`, `REMOTE_NOT_A_PROJECT_DIRECTORY`.
+Кодът на последната грешка е в `/state/status.json`: `DUMP_<база>`, `UPLOAD`, `RETENTION`, `RECIPIENT_MISSING`, `REMOTE_NOT_A_PROJECT_DIRECTORY`, `GUARD` (причините са в изхода на `guard.sh config`).
 
 ## Възстановяване
 

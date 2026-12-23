@@ -13,12 +13,15 @@ write_status() { # write_status <error or empty> <last success> <last off-site>
 ok=$(state last_success); off=$(state last_offsite); ok=${ok:-0}; off=${off:-0}
 fail() { write_status "$1" "$ok" "$off"; echo "ERROR $1" >&2; rm -rf "$work"; exit 1; }
 trap 'fail UNEXPECTED' ERR
+private=$(mktemp -d); trap 'rm -rf "$private"' EXIT
 rm -rf "$sets"/.2*; mkdir "$work"
 [[ -s "$AGE_RECIPIENTS" ]] || fail RECIPIENT_MISSING
 ! grep -q 'AGE-SECRET-KEY' "$AGE_RECIPIENTS" || fail PRIVATE_KEY_AS_RECIPIENT
 if [[ -n "$remote" ]]; then # refuse the root of a drive: retention must stay inside this project's directory
   [[ "$remote" =~ ^[A-Za-z0-9_-]+:.*crypto-ai[A-Za-z0-9._-]*/[A-Za-z0-9._-]+$ ]] || fail REMOTE_NOT_A_PROJECT_DIRECTORY
 fi
+"$backup_dir/guard.sh" config >/dev/null || fail GUARD
+if [[ -n "$remote" ]]; then rclone_session "$private" || fail RCLONE_CONFIG_MISSING; fi
 for db in $DATABASES; do
   export PGDATABASE=$db
   # Chained with && on purpose: errexit is off inside a command that is followed by ||.
@@ -26,6 +29,11 @@ for db in $DATABASES; do
     && manifest '.' no "$SNAPSHOT" | age -R "$AGE_RECIPIENTS" -o "$work/$db.manifest.age" && snapshot_close ) || fail "DUMP_$db"
 done
 rm -f "$work/.err"
+if [[ -n "$remote" ]]; then # guard.sh: only the owner's private key can read this number back from a downloaded set
+  number=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'); [[ ${#number} == 64 ]] || fail PROOF
+  echo "$number" | age -R "$AGE_RECIPIENTS" -o "$work/proof.age" || fail PROOF
+  proof="$stamp $(sha256sum <<<"$number" | cut -d' ' -f1) $(sha256sum < "$AGE_RECIPIENTS" | cut -d' ' -f1)"; unset number
+fi
 (cd "$work" && sha256sum -- *.age > SHA256SUMS) || fail CHECKSUM
 mv "$work" "$sets/$stamp"; work="$sets/$stamp"
 if [[ -z "$remote" ]]; then
@@ -48,12 +56,17 @@ if ! upload; then
   ls -1 "$sets" | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort -r | tail -n +9 | while read -r s; do rm -rf "${sets:?}/$s"; done
   write_status UPLOAD "$now" "$off"; echo 'ERROR UPLOAD' >&2; exit 1
 fi
+{ cat "$STATE_DIR/proofs" 2>/dev/null || true; echo "$proof"; } | tail -n 5000 > "$STATE_DIR/.proofs"; mv "$STATE_DIR/.proofs" "$STATE_DIR/proofs"
 ok=$now; off=$now; write_status '' "$ok" "$off"
 # Retention runs only after a verified new copy and only on names this script creates.
 warn=''
-complete=$(rc lsf -R --files-only --include '/*/SHA256SUMS' "$remote" 2>/dev/null | cut -d/ -f1) || warn=RETENTION
+complete=$(rc lsf -R --files-only --include '/*/SHA256SUMS' "$remote" 2>/dev/null | cut -d/ -f1) && grep -qxF "$stamp" <<<"$complete" || warn=RETENTION
 if [[ -z "$warn" ]]; then
   while read -r s; do [[ -z "$s" ]] || rc purge "$remote/$s" >/dev/null 2>&1 || warn=RETENTION; done < <(echo "$complete" | "$backup_dir/retention.sh" "$now")
+  # Sets without SHA256SUMS are left by a killed upload. They are never restored; after a day they are removed.
+  old=$(date -u -d "@$((now-86400))" +%Y%m%dT%H%M%SZ)
+  while read -r s; do [[ ! "$s" =~ ^[0-9]{8}T[0-9]{6}Z$ || ! "$s" < "$old" ]] || grep -qxF "$s" <<<"$complete" || rc purge "$remote/$s" >/dev/null 2>&1 || warn=RETENTION; done \
+    < <(rc lsf --dirs-only "$remote" 2>/dev/null | tr -d /)
 fi
 ls -1 "$sets" | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort -r | tail -n +3 | while read -r s; do rm -rf "${sets:?}/$s"; done
 [[ -z "$warn" ]] || write_status "$warn" "$ok" "$off"

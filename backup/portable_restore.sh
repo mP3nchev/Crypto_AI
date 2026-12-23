@@ -5,8 +5,7 @@
 set_dir=${1:-}; identity=${2:-}
 [[ -d "$set_dir" && -s "$identity" ]] || die 'usage: portable_restore.sh <set> <identity>' 2
 need psql pg_restore age sha256sum
-[[ "$(psql -XAtc "select current_setting('server_version_num')::int/10000")" == 17 ]] || die SERVER_NOT_17
-[[ "$(psql -XAtc "select count(*) from pg_namespace where nspname !~ '^(pg_|information_schema|public)'")" == 0 ]] || die TARGET_NOT_EMPTY
+require_empty_target
 (cd "$set_dir" && sha256sum --quiet -c SHA256SUMS) >/dev/null 2>&1 || die CHECKSUM
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 age -d -i "$identity" -o "$tmp/dump" "$set_dir/portable.dump.age" 2>/dev/null || die DECRYPT

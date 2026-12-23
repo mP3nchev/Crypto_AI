@@ -1,28 +1,46 @@
 #!/usr/bin/env bash
-# M0-03: archive.sh <backup image>
-. "$(dirname "$0")/common.sh"
-echo '== Source and portable archives (M0-03)'
+# M0-03 and F01-01: archive.sh <backup image>
+. "$(dirname "$0")/common.sh"; . tests/backup/archive_common.sh
 before=$(sql src "select sum(n_tup_ins+n_tup_upd+n_tup_del) from pg_stat_user_tables")
-run src backup/source_archive.sh crypto_ai /w/arch | grep -q '^OK crypto_ai'; pass 'archive created'
+arch crypto_ai /w/arch | grep -q '^OK crypto_ai'; pass 'archive created'
 set=$(run src bash -c 'ls -d /w/arch/crypto_ai-*')
 files=$(run src bash -c "ls -A $set | LC_ALL=C sort | tr '\n' ' '")
-[[ "$files" == 'SHA256SUMS cron.job.csv.age manifest.txt.age net._http_response.csv.age portable.dump.age source.dump.age ' ]] || { echo "$files"; exit 1; }; pass 'only encrypted files are left'
+[[ "$files" == 'SHA256SUMS cron.job.csv.age inventory.txt.age manifest.txt.age net._http_response.csv.age portable.dump.age source.dump.age ' ]] || { echo "$files"; exit 1; }; pass 'only encrypted files are left'
 [[ "$(sql src "select sum(n_tup_ins+n_tup_upd+n_tup_del) from pg_stat_user_tables")" == "$before" ]]; pass 'the source did not change'
-sql dst 'create database b8_test' >/dev/null 2>&1 || DB=postgres sql dst 'create database b8_test'
+
+echo '== The target must be empty (F01-01)'
+refuse() { # refuse <name> <statement>: refused before the first change, structure and data as before
+  local a; fresh b8_test; sql dst "$2" >/dev/null; a=$(state_of b8_test)
+  expect TARGET_NOT_EMPTY "$1" run dst backup/portable_restore.sh "$set" /w/key
+  [[ "$(state_of b8_test)" == "$a" ]] || { echo "FAIL: $1 changed the target"; exit 1; }
+}
+refuse 'table with rows in public' 'create table public.keep(id int primary key,v text); insert into public.keep values (1,$$x$$),(2,$$y$$)'
+refuse 'function in public' 'create function public.keep() returns int language sql as $$select 1$$'
+refuse 'additional empty schema' 'create schema extra'
+refuse 'schema named public_old' 'create schema public_old; create table public_old.t(i int); insert into public_old.t values (7)'
+refuse 'sequence in public' 'create sequence public.keep_seq start 5'
+refuse 'view in public' 'create view public.keep_v as select 1 one'
+refuse 'type in public' "create type public.mood as enum ('a','b')"
+refuse 'domain in public' 'create domain public.positive as int check(value>0)'
+refuse 'extension' 'create extension pgcrypto'
+refuse 'large object' 'select lo_from_bytea(0,$$x$$)'
+fresh b8_test; sql dst 'create function public.keep() returns int language sql as $$select 1$$'
+REM='' expect TARGET_NOT_EMPTY 'the scheduled restore uses the same check' run dst backup/restore.sh latest /w/key b8_test
+DB=postgres expect TARGET_NOT_SUITABLE 'maintenance database' run dst backup/portable_restore.sh "$set" /w/key
+DB=nope expect TARGET_CONNECT 'missing database' run dst backup/portable_restore.sh "$set" /w/key
+fresh b8_test
 run dst backup/portable_restore.sh "$set" /w/key | tee /dev/stderr | grep -q 'match=yes'; pass 'portable restore equals the manifest on plain PostgreSQL'
 [[ "$(sql dst 'select count(*) from pg_trigger t join pg_class c on c.oid=tgrelid join pg_namespace n on n.oid=relnamespace where not tgisinternal and nspname like $$crypto%$$')" == 3 ]]; pass 'three triggers restored'
-expect TARGET_NOT_EMPTY 'second restore' run dst backup/portable_restore.sh "$set" /w/key
+a=$(state_of b8_test); expect TARGET_NOT_EMPTY 'second restore' run dst backup/portable_restore.sh "$set" /w/key; [[ "$(state_of b8_test)" == "$a" ]]; pass 'the restored database is unchanged'
+
+echo '== Damaged archives'
 fresh b8_test
 expect DECRYPT 'wrong key' run dst backup/portable_restore.sh "$set" /w/other
 run src bash -c "cp -r $set /w/bad; printf x | dd of=/w/bad/portable.dump.age bs=1 seek=900 conv=notrunc 2>/dev/null"
 expect CHECKSUM 'corrupted archive' run dst backup/portable_restore.sh /w/bad /w/key
 run src bash -c "cd /w/bad && sha256sum *.age > SHA256SUMS"
 expect DECRYPT 'corrupted archive with a new checksum' run dst backup/portable_restore.sh /w/bad /w/key
-run src bash -c "cp -r $set /w/lie; cd /w/lie; age -d -i /w/key manifest.txt.age | sed 's/^\(table crypto_b5.paper_positions rows=\)3/\14/' | age -R /w/key.pub -o m; mv m manifest.txt.age; sha256sum *.age > SHA256SUMS"
+edit "$set" lie manifest.txt 's/^\(table crypto_b5.paper_positions rows=\)3/\14/'
 expect MANIFEST_DIFFERS 'one row difference' run dst backup/portable_restore.sh /w/lie /w/key
-expect OUTPUT_INSIDE_GIT 'output inside Git' docker run --rm -v "$work:/w" -e AGE_RECIPIENTS=/w/key.pub -v "$PWD:/repo" --user 0 "$img" bash -c 'command -v git >/dev/null || { printf "#!/bin/sh\necho true\n" > /usr/local/bin/git; chmod +x /usr/local/bin/git; }; ANY_MINUTE=1 /opt/backup/source_archive.sh crypto_ai /repo/x'
-RCPT=/w/key expect PRIVATE_KEY_AS_RECIPIENT 'private key as recipient' run src backup/source_archive.sh crypto_ai /w/arch2
-DB=nope expect DB_CONNECT 'database missing' run src backup/source_archive.sh crypto_ai /w/arch2
-expect 'relation "cron.job"\|CSV_cron.job' 'incomplete source' bash -c "$(declare -f run); p=$p work=$work img=$img; run src psql -Xqc 'alter table cron.job rename to job2'; run src backup/source_archive.sh crypto_ai /w/arch2; r=\$?; run src psql -Xqc 'alter table cron.job2 rename to job'; exit \$r"
-[[ -z "$(run src bash -c 'ls -A /w/arch2 2>/dev/null')" ]]; pass 'a failed archive leaves nothing behind'
+
 echo "ALL PASS $n"

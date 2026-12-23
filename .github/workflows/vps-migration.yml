@@ -38,7 +38,7 @@ jobs:
         run: bash scripts/ci/check_live_sql.sh
 
   n8n-archive:
-    name: n8n archive, base and allowed changes
+    name: n8n archive, archive tag script
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +46,7 @@ jobs:
         with:
           node-version: 22
       - run: node n8n/tools/check.mjs
+      - run: bash tests/ops/archive_tags.sh
 
   backup:
     name: Archive, backup and restore with synthetic data
@@ -54,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [archive, service]
+        suite: [archive, source, guard, service, schedule]
     steps:
       - uses: actions/checkout@v4
       - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .

@@ -12,9 +12,9 @@ expect 'FAILED never\|STARTING' 'a local copy does not satisfy the off-site requ
 REQ=false run src /opt/backup/health.sh | grep -q '^LOCAL_ONLY'; pass 'test environment reports LOCAL_ONLY, never OK'
 export REM=t:crypto-ai/test
 bk | grep -q 'offsite=yes$'; pass 'upload, read back and checksum'
-run src /opt/backup/health.sh | grep -q '^OK'; pass 'health OK'
+run src /opt/backup/health.sh | grep -q '^TEST_ONLY'; pass 'test data never reports OK'
 t=$(run src bash -c 'sed -n "s/.*last_offsite\":\([0-9]*\).*/\1/p" /w/state/status.json')
-NOW=$((t+14400)) run src /opt/backup/health.sh | grep -q '^OK'; NOW=$((t+14401)) run src /opt/backup/health.sh | grep -q '^LATE'; NOW=$((t+21600)) run src /opt/backup/health.sh | grep -q '^LATE'; pass 'overdue after 4 h → LATE'
+NOW=$((t+14400)) run src /opt/backup/health.sh | grep -q '^TEST_ONLY'; NOW=$((t+14401)) run src /opt/backup/health.sh | grep -q '^LATE'; NOW=$((t+21600)) run src /opt/backup/health.sh | grep -q '^LATE'; pass 'overdue after 4 h → LATE'
 NOW=$((t+21601)) expect FAILED 'overdue after 6 h' run src /opt/backup/health.sh
 roles() { DB=postgres run dst psql -Xq -c "do \$\$begin if not exists(select from pg_roles where rolname='anon') then create role anon; create role authenticated; end if; end\$\$"; }
 roles; fresh r1

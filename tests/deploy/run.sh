@@ -3,7 +3,7 @@
 #   tests/deploy/run.sh   (needs crypto-ai-{api,dashboard,backup}:dev)
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
-export COMPOSE_PROJECT_NAME=ci-crypto-$$ INSTANCE=ci$$ DATABASE=crypto_func INTERNAL_BIND=172.17.0.1:18099 N8N_LIKE=ci-n8n-$$ AGE_RECIPIENT='' TEST_KEY=yes BACKUP_REMOTE='' REQUIRE_OFFSITE=false
+export COMPOSE_PROJECT_NAME=ci-crypto-$$ INSTANCE=ci$$ DATABASE=crypto_func INTERNAL_BIND=172.17.0.1:18099 N8N_LIKE=ci-n8n-$$ AGE_RECIPIENT='' TEST_KEY=yes DATA_CLASS=test BACKUP_REMOTE='' REQUIRE_OFFSITE=false
 export IMAGE_POSTGRES IMAGE_API=crypto-ai-api:dev IMAGE_DASHBOARD=crypto-ai-dashboard:dev IMAGE_BACKUP=crypto-ai-backup:dev PUBLIC_HOST=example.invalid
 IMAGE_POSTGRES=$(sed -n 's/^IMAGE_POSTGRES=//p' deploy/env.example)
 export SECRETS_DIR; SECRETS_DIR=$(mktemp -d); n=0
@@ -26,6 +26,9 @@ if(bad.length){console.log(bad);process.exit(1)}' "$cfg"; pass 'only the interna
 r=$(PUBLIC=true PUBLIC_HOST=example.test docker compose -f deploy/compose.yaml config)
 [[ $(grep -c "loadbalancer.server.port: \"8080\"" <<<"$r") == 2 && $(grep -c "traefik.enable: \"true\"" <<<"$r") == 2 ]]; [[ -z "$(grep -E "traefik.*(8081|INSTANCE)" <<<"$r" || true)" ]]; grep -q 'routers.crypto-web-.*rule: Host(`example.test`)$' <<<"$r"
 [[ $(docker compose -f deploy/compose.yaml config | grep -c "traefik.enable: \"false\"") == 2 ]]; pass "Traefik routes only 8080, only when PUBLIC=true, with names of this environment"
+no env DATA_CLASS= docker compose -f deploy/compose.yaml config; pass 'the class of data must be stated'
+no env DATA_CLASS=real docker compose -p "$COMPOSE_PROJECT_NAME" -f deploy/compose.yaml run --rm --no-deps secrets
+[[ -z "$(ls -A "$SECRETS_DIR")" ]]; pass 'DATA_CLASS=real with a test key stops before any file is created'
 docker network create "$N8N_LIKE" >/dev/null
 dc up -d --wait --wait-timeout 90 postgres api dashboard backup >/dev/null 2>&1; pass 'all services healthy'
 cid() { dc ps -q "$1"; }

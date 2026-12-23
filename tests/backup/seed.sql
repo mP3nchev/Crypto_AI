@@ -29,3 +29,7 @@ insert into cron.job values (1,'10 * * * *','select 1');
 create schema net; create table net._http_response(id bigint,status_code int,content text,created timestamptz);
 insert into net._http_response values (1,200,'[]',now());
 create sequence crypto_b2.synthetic_seq start 41; select nextval('crypto_b2.synthetic_seq') \g /dev/null
+-- Facts for the inventory: a setting with a secret value, a membership and default privileges.
+alter role authenticated set app.token='synthetic-secret';
+grant anon to authenticated;
+alter default privileges in schema public grant select on tables to authenticated;

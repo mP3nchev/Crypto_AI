@@ -15,7 +15,7 @@ services:
     user: "0:0"
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     network_mode: none
-    environment: {AGE_RECIPIENT: "${AGE_RECIPIENT:-}", TEST_KEY: "${TEST_KEY:-no}"}
+    environment: {AGE_RECIPIENT: "${AGE_RECIPIENT:-}", TEST_KEY: "${TEST_KEY:-no}", DATA_CLASS: "${DATA_CLASS:?test or real}", INSTANCE: "${INSTANCE:?}", DATABASE: "${DATABASE:?}", REMOTE: "${BACKUP_REMOTE:-}", REQUIRE_OFFSITE: "${REQUIRE_OFFSITE:-true}"}
     command: [/opt/backup/init.sh, secrets]
     volumes: ["${SECRETS_DIR:?}:/secrets"]
     mem_limit: 64m
@@ -95,6 +95,9 @@ services:
       RCLONE_CONFIG: /secrets/rclone.conf
       REMOTE: ${BACKUP_REMOTE:-}
       REQUIRE_OFFSITE: ${REQUIRE_OFFSITE:-true}
+      TEST_KEY: ${TEST_KEY:-no}
+      DATA_CLASS: ${DATA_CLASS}
+      INSTANCE: ${INSTANCE}
       STATE_DIR: /state
     volumes: ["state:/state", "${SECRETS_DIR}/backup:/secrets:ro"]
     tmpfs: ["/tmp:mode=1777,size=64m"]

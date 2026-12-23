@@ -12,17 +12,25 @@ put() { # put <file> <uid>; value on stdin
 rnd() { head -c 32 /dev/urandom | base64 | tr -d '=+/\n' | cut -c1-40; }
 case ${1:-} in
 secrets)
-  cd /secrets; chmod 0711 .
+  cd /secrets
+  # The conditions that do not depend on files of the owner are checked before anything is created.
+  class=${DATA_CLASS:-real}
+  if [[ "$class" == real ]]; then
+    [[ "${TEST_KEY:-no}" == no ]] || { echo 'ERROR TEST_KEY_ENABLED' >&2; exit 1; }
+    [[ ! -e backup/test.key && ! -L backup/test.key ]] || { echo 'ERROR TEST_KEY_LEFT' >&2; exit 1; }
+  elif [[ "$class" != test ]]; then echo 'ERROR DATA_CLASS_UNKNOWN' >&2; exit 1; fi
+  chmod 0711 .
   for d in "postgres 999" "backup 999" "api 1000"; do set -- $d; mkdir -p "$1"; chown "$2:$2" "$1"; chmod 0700 "$1"; done
   rnd | put postgres/superuser 999
   rnd | put api/internal_token 1000
   [[ -s backup/pgpass ]] || printf 'postgres:5432:*:crypto_backup:%s\n' "$(rnd)" | put backup/pgpass 999
   if [[ -n "${AGE_RECIPIENT:-}" ]]; then
-    [[ "$AGE_RECIPIENT" =~ ^age1[a-z0-9]{50,}$ ]] || { echo 'ERROR AGE_RECIPIENT' >&2; exit 1; }
+    [[ "$AGE_RECIPIENT" =~ ^age1[a-z0-9]{50,}$ ]] && age -r "$AGE_RECIPIENT" </dev/null >/dev/null 2>&1 || { echo 'ERROR AGE_RECIPIENT' >&2; exit 1; }
     echo "$AGE_RECIPIENT" > backup/recipients.new; chown 999:999 backup/recipients.new; chmod 0400 backup/recipients.new; mv backup/recipients.new backup/recipients
   elif [[ "${TEST_KEY:-}" == yes ]]; then # test environment only: the private key stays on the same server
     [[ -s backup/test.key ]] || { age-keygen 2>/dev/null | put backup/test.key 999; age-keygen -y backup/test.key | put backup/recipients 999; }
   else echo 'ERROR AGE_RECIPIENT_MISSING' >&2; exit 1; fi
+  if [[ "$class" == real ]]; then BACKUP_SECRETS=/secrets/backup RCLONE_CONFIG=/secrets/backup/rclone.conf "$(dirname "$0")/guard.sh" config >/dev/null; fi
   echo 'OK secrets' ;;
 roles)
   export PGHOST=postgres PGUSER=postgres PGDATABASE=postgres PGPASSWORD; PGPASSWORD=$(cat /secrets/postgres/superuser)
