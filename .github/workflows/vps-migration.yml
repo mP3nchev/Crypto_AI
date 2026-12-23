@@ -59,3 +59,15 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
       - run: bash tests/backup/${{ matrix.suite }}.sh crypto-ai-backup:dev
+
+  stack:
+    name: Compose stack, isolation and restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker build -q -f deploy/placeholder/api.Dockerfile -t crypto-ai-api:dev .
+          docker build -q -f deploy/placeholder/dashboard.Dockerfile -t crypto-ai-dashboard:dev .
+          docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: bash tests/deploy/run.sh
