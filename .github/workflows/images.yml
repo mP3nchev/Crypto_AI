@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      max-parallel: 1 # the registry refuses parallel creation of new packages
       matrix:
         include:
           - {name: api, file: deploy/placeholder/api.Dockerfile}
@@ -37,6 +38,6 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push -q "$IMAGE:$GITHUB_SHA"
+          for i in 1 2 3; do docker push -q "$IMAGE:$GITHUB_SHA" && break; [ $i = 3 ] && exit 1; sleep 10; done
           docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
           docker logout ghcr.io
