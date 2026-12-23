@@ -10,7 +10,7 @@
 | `postgres` | PostgreSQL 17, volume `crypto_pg17_<INSTANCE>` | Само мрежа `db`, без порт |
 | `roles` | Еднократен: база и роля за backup | Само `db` |
 | `api` | Кодът е в `api/`. До следващия deployment на сървъра работи временният заместител | 8080 само за Traefik; 8081 само на Docker bridge адреса |
-| `dashboard` | Временна страница до фаза 5 | 8080 само за Traefik |
+| `dashboard` | Кодът е в `dashboard/`. До следващия deployment на сървъра работи временната страница | 8080 само за Traefik |
 | `backup` | Копие на всеки 3 часа, 20 минути след кръглия час | Без порт |
 
 n8n вика API на `http://<INTERNAL_BIND>/internal/v1/...` с bearer token. Не е нужна промяна в n8n или негова мрежа.

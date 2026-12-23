@@ -114,12 +114,14 @@ SHA на самата документация е SHA на commit-а, преда
 
 ### Фаза 5: Dashboard
 
+[Отчет](docs/vps-migration/PHASE_5_REPORT.md)
+
 | ID | Задача | Зависи от | Статус |
 |---|---|---|---|
-| M5-01 | Замяна на Supabase client, session и login | M3-01 | `NOT STARTED` |
-| M5-02 | Избор на период от `/api/periods` | M3-05, M5-01 | `NOT STARTED` |
-| M5-03 | Build, nginx, CSP и конфигурация | M5-01 | `NOT STARTED` |
-| M5-04 | Регресионни и browser тестове | M5-02, M5-03 | `NOT STARTED` |
+| M5-01 | Замяна на Supabase client, session и login | M3-01 | `IN REVIEW` |
+| M5-02 | Избор на период от `/api/periods` | M3-05, M5-01 | `IN REVIEW` |
+| M5-03 | Build, nginx, CSP и конфигурация | M5-01 | `IN REVIEW` |
+| M5-04 | Регресионни и browser тестове | M5-02, M5-03 | `IN REVIEW` |
 
 ### Фаза 6: Интеграция и сравнение
 
@@ -244,3 +246,4 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | 23.12.2026 | [Повторен A2 и одит на Етап 3](docs/vps-migration/AUDIT_PHASE_3.md) върху `aaba3f7` от [#32](https://github.com/mP3nchev/Crypto_AI/pull/32). CI 30/30. Възложени F3-01–05 и изолирани Етапи 4–5. Стоп преди Етап 6. |
 | 23.12.2026 | Корекции F3-01–F3-05 в клон `opus/f3-fixes-stage4-5`, код до `a882dea`. [Отчет](docs/vps-migration/PHASE_3_REMEDIATION.md). Следва Етап 4. |
 | 23.12.2026 | Етап 4: копия на Monitor и Scanner и нов SKIPPED, проверени в локален n8n 3.4.4. [Отчет](docs/vps-migration/PHASE_4_REPORT.md). Нищо не е импортирано на сървъра. |
+| 23.12.2026 | Етап 5: Dashboard без Supabase, с избор на период, проверен в истински браузър. [Отчет](docs/vps-migration/PHASE_5_REPORT.md). Няма deployment. |

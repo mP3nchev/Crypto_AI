@@ -1,19 +1,16 @@
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {useAsync} from '../hooks/useAsync';
-import {requireClient} from '../lib/supabase';
+import {explain,skipped} from '../lib/api';
+import {usePeriod} from '../components/Layout';
 import {fmt,pct,tone,stamp} from '../lib/reports';
-import {summarize,type Shadow} from '../lib/skipped';
+import {summarize} from '../lib/skipped';
 
 export function SkippedPage(){
  const [sp]=useSearchParams(),tz=sp.get('tz')==='UTC'?'UTC':'Europe/Sofia';
  const [asset,setAsset]=useState(''),[side,setSide]=useState(''),[reason,setReason]=useState('');
- const {data,error,loading}=useAsync(async()=>{
-   const r=await requireClient().rpc('crypto_skip_report');
-   if(r.error)throw r.error;
-   return r.data as {last:string|null;rows:Shadow[]};
- },[]);
- if(error)return <p role="alert" className="warn">Отчетът за пропуснатите сигнали е недостъпен.</p>;
+ const period=usePeriod(),{data,error,loading}=useAsync(()=>skipped(period),period);
+ if(error)return <p role="alert" className="warn">Отчетът за пропуснатите сигнали е недостъпен. {explain(error)}</p>;
  if(!data)return <p role="status">Зареждане…</p>;
  const rows=data.rows.filter(x=>(!asset||x.symbol===asset)&&(!side||String(x.side)===side)&&(!reason||x.original===reason));
  const s=summarize(rows);

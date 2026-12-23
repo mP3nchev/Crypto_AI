@@ -9,6 +9,6 @@
 | `PAPER_TRADING_*` | Първият проект на paper trading, преди B5–B10 | `batch5/README.md` – `batch10/README.md` |
 | `supabase/paper_trading/`, `monitor/` | Модел `public.paper_*` v1. Не е работещият engine, но тестовете му остават в CI. | `batch5`–`batch10` |
 | `workflow_node_sequence.md`, `row1`–`row4` | Старите n8n nodes. `row*` се пази от `scripts/check_pipeline_regression.sh`. | `n8n/base/` |
-| `dashboard/netlify.toml`, `dashboard/vercel.json` | Неизползвани платформи; премахват се в M5-03 | Контейнерът на VPS |
+| `dashboard/netlify.toml`, `dashboard/vercel.json` | Неизползвани платформи; премахнати в M5-03, остават в историята на Git | Контейнерът на VPS |
 
 `batch2`–`batch10` **не** са legacy: заедно изграждат работещия SQL и CI доказва, че резултатът съвпада с него.

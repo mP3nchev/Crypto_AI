@@ -1,24 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { supabase, supabaseConfigured } from '../lib/supabase';
+import { explain, login } from '../lib/api';
 
-export function Login({ expired }: { expired: boolean }) {
-  const [email, setEmail] = useState('');
+export function Login({ expired, onDone }: { expired: boolean; onDone: () => Promise<void> }) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'error'>('idle');
   const [msg, setMsg] = useState('');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!supabase) return;
     setState('sending');
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) {
-        setMsg('Неуспешен вход. Проверете имейла и паролата.');
-        setState('error');
-      } else setState('idle');
-    } catch {
-      setMsg('Няма връзка със сървъра. Опитайте отново.');
+      await login(username.trim(), password);
+      await onDone();
+    } catch (err) {
+      setMsg(explain(err));
       setState('error');
     } finally {
       setPassword('');
@@ -38,66 +34,59 @@ export function Login({ expired }: { expired: boolean }) {
           </div>
         </div>
         <div className="p-6">
-          {!supabaseConfigured ? (
-            <p className="text-sm text-crimsonNeon">
-              Липсва конфигурация за <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> в .env.local.
-            </p>
-          ) : (
-            <form onSubmit={submit} className="space-y-4">
-              {expired && (
-                <p className="text-xs text-amberWarn bg-amberWarn/10 border border-amberWarn/30 rounded-lg px-3 py-2">
-                  Сесията изтече. Влезте отново.
-                </p>
-              )}
-              <div>
-                <label
-                  htmlFor="email"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
-                >
-                  Имейл
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-obsidian border border-borderSubtle focus:border-electricBlue rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="password"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
-                >
-                  Парола
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-obsidian border border-borderSubtle focus:border-electricBlue rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none"
-                />
-              </div>
-              {state === 'error' && <p className="text-xs text-crimsonNeon">{msg}</p>}
-              <button
-                type="submit"
-                disabled={state === 'sending'}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-electricBlue hover:bg-blue-600 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-electricBlue/25 cursor-pointer"
-              >
-                <i className="fa-solid fa-lock" aria-hidden />
-                {state === 'sending' ? 'Влизане…' : 'Вход'}
-              </button>
-              <p className="text-[11px] text-slate-500">
-                Достъп има само одобреният профил. Отчетите са само за четене.
+          <form onSubmit={submit} className="space-y-4">
+            {expired && (
+              <p className="text-xs text-amberWarn bg-amberWarn/10 border border-amberWarn/30 rounded-lg px-3 py-2">
+                Сесията изтече. Влезте отново.
               </p>
-            </form>
-          )}
+            )}
+            <div>
+              <label
+                htmlFor="username"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+              >
+                Потребител
+              </label>
+              <input
+                id="username"
+                type="text"
+                required
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full bg-obsidian border border-borderSubtle focus:border-electricBlue rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="password"
+                className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+              >
+                Парола
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-obsidian border border-borderSubtle focus:border-electricBlue rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none"
+              />
+            </div>
+            {state === 'error' && <p role="alert" className="text-xs text-crimsonNeon">{msg}</p>}
+            <button
+              type="submit"
+              disabled={state === 'sending'}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-electricBlue hover:bg-blue-600 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-electricBlue/25 cursor-pointer"
+            >
+              <i className="fa-solid fa-lock" aria-hidden />
+              {state === 'sending' ? 'Влизане…' : 'Вход'}
+            </button>
+            <p className="text-[11px] text-slate-500">
+              Достъп има само собственикът. Отчетите са само за четене.
+            </p>
+          </form>
         </div>
       </div>
     </div>

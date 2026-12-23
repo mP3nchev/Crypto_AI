@@ -4,4 +4,8 @@
 api/node_modules
 api/test
 api/dist
-!deploy/placeholder
+!dashboard
+dashboard/node_modules
+dashboard/dist
+dashboard/tests
+dashboard/e2e

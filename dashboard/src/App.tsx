@@ -13,7 +13,7 @@ import { PositionsPage } from './pages/PositionsPage';
 const AUTO_REFRESH_MS = 5 * 60 * 1000; // the monitor runs hourly; 5 min is plenty
 
 export function App() {
-  const session = useSession();
+  const { session, check, signedOut } = useSession();
   const [tick, setTick] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(new Date());
   const refresh = useCallback(() => { setTick((t) => t + 1); setLastRefresh(new Date()); }, []);
@@ -33,13 +33,23 @@ export function App() {
       </div>
     );
   }
-  if (session.status === 'signed-out') return <Login expired={session.expired} />;
+  if (session.status === 'unavailable') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 text-slate-400 text-sm" role="alert">
+        {session.message}
+        <button onClick={() => void check()} className="px-4 py-2.5 rounded-xl bg-electricBlue hover:bg-blue-600 text-white font-semibold cursor-pointer">
+          Опитай отново
+        </button>
+      </div>
+    );
+  }
+  if (session.status === 'signed-out') return <Login expired={session.expired} onDone={check} />;
 
   return (
     <RefreshContext.Provider value={ctx}>
       <BrowserRouter>
         <Routes>
-          <Route element={<Layout email={session.email} />}>
+          <Route element={<Layout username={session.username} signedOut={signedOut} />}>
             <Route path="skipped" element={<SkippedPage />} />
             <Route index element={<DailyPage />} />
             <Route path="calendar" element={<CalendarPage />} />
