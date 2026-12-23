@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # M2-06: life of a period. Each period has its own database; balance and positions are never carried over.
-#   period.sh init
+#   period.sh init [isolated|operational]     what this server is for; declared once, needed the first time
 #   period.sh create <name> <starts_at> <scan_end> <drain_end> [warmup_from]    new database, PLANNED
 #   period.sh check <name>       read only
 #   period.sh warmup <name>      PLANNED -> WARMUP    the Monitor works in the new database
@@ -14,10 +14,10 @@
 #   period.sh list
 # Connection: PG* of a superuser. Databases cannot share a transaction, so each command first makes the period database safe and changes
 # the register last, in one transaction. After an interruption the status is the old one and the same command is repeated.
+# One period has one operation at a time (lock_period), and every command that can lead to writing starts with preflight. See period_lib.sh.
 set -Eeuo pipefail
-cd "$(dirname "$0")/.."; . backup/lib.sh
-app=${APP_DATABASE:-crypto_app}; cmd=${1:-}; name=${2:-}
-sq() { psql -XqAt -v ON_ERROR_STOP=1 "$@"; }
+cd "$(dirname "$0")/.."; . backup/lib.sh; . db/period_lib.sh
+cmd=${1:-}; name=${2:-}
 a() { sq -d "$app" -v name="$name" "$@"; }
 p() { sq -d "crypto_$name" -v name="$name" "$@"; }
 [[ "$cmd" =~ ^(init|list)$ || "$name" =~ ^[a-z][a-z0-9_]{2,40}$ ]] || die 'usage: period.sh <command> <name> …' 2
@@ -57,14 +57,28 @@ fence() { # fence revoke|grant: the writing functions for the role of the intern
 quiet() { # calls that began before the fence have to end before anything is counted
   for _ in $(seq 60); do [[ "$(p <<<"select count(*) from pg_stat_activity where datname=current_database() and usename='crypto_api' and state<>'idle'")" == 0 ]] && return; sleep 1; done; die API_STILL_WRITING; }
 
-# When close or cancel stops before the status has changed, the API gets its rights back. After a kill -9 the same command is repeated.
-reopen() { trap 'rc=$?; [[ $rc == 0 || "$(status)" != '"$1"' ]] || fence grant || echo "ERROR the API is still closed: repeat the command" >&2' EXIT; }
+# However a command ends, the rights of the API match the status. After kill -9 the next command of the period does it.
+settle() {
+  (lock_held "$name") || return; local st; st=$(status) || { echo "ERROR the register cannot be read: repeat the command" >&2; return; }
+  case $st in WARMUP|ACTIVE|DRAINING) fence grant ;; PLANNED|CLOSED) fence revoke ;; *) true ;; esac || echo "ERROR the rights of the API were not set: repeat the command" >&2
+}
+settled() { trap 'rc=$?; settle; exit $rc' EXIT; }
+moved() { lock_held "$name"; move "$@"; }
 
 case $cmd in
+create|warmup|activate|adopt) lock_period "$name"; preflight "$cmd" "$name" ;;
+cancel|discard|drain|close|archive) lock_period "$name" ;;
+esac
+case $cmd in
 init)
+  kind=$(sq -d "$app" -c 'select kind from crypto_app.environment' 2>/dev/null) || kind=''
+  want=${2:-$kind}; [[ "$want" == isolated || "$want" == operational ]] || die 'usage: period.sh init <isolated|operational>' 2
+  [[ -z "$kind" || "$kind" == "$want" ]] || die "ENVIRONMENT_IS_$kind"
+  [[ "$want" != isolated ]] || isolated
   sq -d postgres -f db/roles.sql
   [[ "$(sq -d postgres -v d="$app" <<<"select count(*) from pg_database where datname=:'d'")" == 1 ]] || sq -d postgres -v d="$app" <<<"create database :\"d\" owner crypto_owner"
-  db/migrate.sh "$app" app ;;
+  db/migrate.sh "$app" app
+  [[ -n "$kind" ]] || sq -d "$app" -v k="$want" <<<"insert into crypto_app.environment(kind) values(:'k')" ;;
 create)
   [[ $# == 5 || $# == 6 ]] || die 'usage: period.sh create <name> <starts_at> <scan_end> <drain_end> [warmup_from]' 2
   s=$(date -u -d "$3" +%FT%TZ) && e=$(date -u -d "$4" +%FT%TZ) && d=$(date -u -d "$5" +%FT%TZ) && w=$(date -u -d "${6:-$s - 2 hours}" +%FT%TZ) || die BAD_DATE 2
@@ -95,30 +109,43 @@ S
   echo "OK created $name" ;;
 check) verify; [[ "$(p <<<"$hash_sql")" == "$(a <<<"select config_hash from crypto_app.periods where name=:'name'")" ]] || die CONFIG_CHANGED; echo "OK $name $(status) $(facts)" ;;
 warmup)
-  [[ "$(status)" == WARMUP ]] || { at PLANNED; "$0" check "$name" >/dev/null; [[ "${DATA_CLASS:-real}" == test ]] || backup/guard.sh ready || die BACKUP_NOT_READY; fence grant; }
-  move PLANNED WARMUP ;;
+  [[ "$(status)" == WARMUP ]] || { at PLANNED; "$0" check "$name" >/dev/null; }
+  settled; [[ "$(status)" == WARMUP ]] || fence grant
+  moved PLANNED WARMUP ;;
 activate)
   [[ "$(status)" == ACTIVE ]] || { at WARMUP; "$0" check "$name" >/dev/null; f=$(facts)
     [[ "$(is "$f" "(j->>'last_monitor') in ('OK:0','EMPTY:0') and (j->>'delayed')::boolean is false")" == t ]] || { echo "$f" >&2; die MONITOR_NOT_PROVEN; }; }
-  move WARMUP ACTIVE ;;
+  settled; fence grant # a cancel that was killed may have left the API closed
+  moved WARMUP ACTIVE ;;
 cancel) # the Scanner may have been published by mistake: only an untouched period goes back
-  [[ "$(status)" == PLANNED ]] || { at WARMUP; reopen WARMUP; fence revoke; quiet; f=$(facts); [[ "$(is "$f" "$clean")" == t ]] || { echo "$f" >&2; die PERIOD_NOT_EMPTY; }; }
-  move WARMUP PLANNED ;;
-discard) move PLANNED DISCARDED "${3:-}" ;;
-drain) move ACTIVE DRAINING ;;
+  [[ "$(status)" == PLANNED ]] || { at WARMUP; settled; fence revoke; quiet; f=$(facts); [[ "$(is "$f" "$clean")" == t ]] || { echo "$f" >&2; die PERIOD_NOT_EMPTY; }; }
+  settled; moved WARMUP PLANNED ;;
+discard) moved PLANNED DISCARDED "${3:-}" ;;
+drain) settled; moved ACTIVE DRAINING ;;
 close)
   decision=''; [[ "${3:-}" != --decision ]] || { decision=${4:-}; [[ ${#decision} -ge 10 ]] || die DECISION_TOO_SHORT; }
   if [[ "$(status)" != CLOSED ]]; then
-    at DRAINING; reopen DRAINING; fence revoke; quiet; f=$(facts)
+    at DRAINING; settled; fence revoke; quiet; f=$(facts)
     if [[ "$(is "$f" "$finished")" != t && -z "$decision" ]]; then
       echo "$f" >&2; die PERIOD_NOT_FINISHED; fi
+    lock_held "$name"
     # The numbers stay as they are. Only the owner's decision and the facts at that moment are recorded.
     a -v f="$f" -v o="$decision" <<<"set role crypto_owner; begin; update crypto_app.periods set close_facts=:'f',owner_decision=nullif(:'o','') where name=:'name' and status='DRAINING'; select crypto_app.move(:'name','DRAINING','CLOSED',nullif(:'o','')); commit"
-  else echo ALREADY_CLOSED; fi ;;
+  else settled; echo ALREADY_CLOSED; fi ;;
 adopt) # called by db/restore_period.sh after every check of the restored data; nothing is calculated or corrected
   [[ $# == 6 || ( $# == 8 && "$7" == --decision && ${#8} -ge 10 ) ]] || die 'usage: period.sh adopt <name> <starts_at> <scan_end> <drain_end> <warmup_from> [--decision "text of 10 or more"]' 2
   s=$(date -u -d "$3" +%FT%TZ) && e=$(date -u -d "$4" +%FT%TZ) && d=$(date -u -d "$5" +%FT%TZ) && w=$(date -u -d "$6" +%FT%TZ) || die BAD_DATE 2
+  archived_dates "$name" "$s" "$e" "$d" "$w"
+  comment=$(db_comment "crypto_$name"); [[ "$comment" =~ ^(verified|finished)\ restore_period\.sh\ archive=([0-9a-f]{64})$ ]] || die NOT_A_VERIFIED_RESTORE
+  sha=${BASH_REMATCH[2]}
   [[ "$(p <<<"select count(*) from ops.migrations where source='restored'")" == 1 ]] || die NOT_A_RESTORED_DATABASE
+  # What the engine itself recorded and planned. Nothing here comes from the arguments.
+  [[ "$(p <<'S'
+set timezone='UTC';
+select concat_ws(' ',(select since_at from crypto_b7.schedule_origin where kind='scan')-interval '2 minutes',(select since_at from crypto_b7.schedule_origin where kind='monitor')-interval '5 minutes',
+ min(due) filter(where kind='monitor')-interval '5 minutes',max(due) filter(where kind='monitor')+interval '55 minutes',count(*) filter(where kind='scan'),count(*) filter(where kind='monitor')) from crypto_b7.tech3_slots
+S
+  )" == "$(p -v s="$s" -v e="$e" <<<"set timezone='UTC'; select concat_ws(' ',:'s'::timestamptz,:'s'::timestamptz,:'s'::timestamptz,:'e'::timestamptz,(select count(*) from generate_series(:'s'::timestamptz,:'e'::timestamptz-interval '1 hour',interval '2 hours') h where extract(hour from h at time zone 'UTC') between 8 and 22),(extract(epoch from :'e'::timestamptz-:'s'::timestamptz)/3600)::int)")" ]] || die DATES_DIFFER_FROM_ARCHIVE
   f=$(facts); [[ "$(is "$f" "$finished")" == t || -n "${8:-}" ]] || { echo "$f" >&2; die PERIOD_NOT_FINISHED; }
   p -v s="$s" -v e="$e" -v d="$d" -v w="$w" <<'S' || die ADOPT_REFUSED
 set role crypto_owner; begin; set local timezone='UTC';
@@ -126,23 +153,22 @@ insert into ops.period(name,warmup_from,starts_at,scan_end,drain_end,origin) val
 select set_config('p.v',concat_ws('|',:'name',:'w',:'s',:'e',:'d'),true) \g /dev/null
 do $$declare v text[]:=string_to_array(current_setting('p.v'),'|');begin
  if not exists(select from ops.period where (name,warmup_from,starts_at,scan_end,drain_end,origin)=(v[1],v[2]::timestamptz,v[3]::timestamptz,v[4]::timestamptz,v[5]::timestamptz,'restored')) then raise exception 'OTHER_PERIOD_IN_DATABASE';end if;
- -- The engine wrote the origin itself: other dates would describe another period.
- if (select array_agg(since_at order by kind) from crypto_b7.schedule_origin) is distinct from array[v[3]::timestamptz+interval '5 minutes',v[3]::timestamptz+interval '2 minutes'] then raise exception 'DATES_DIFFER_FROM_SCHEDULE_ORIGIN';end if;
 end$$;
 commit;
 S
-  a -v s="$s" -v e="$e" -v d="$d" -v w="$w" -v f="$f" -v o="${8:-}" -v h="$(p <<<"$hash_sql")" -v g="${GIT_SHA:-}" <<'S' || die ADOPT_REFUSED
+  fence revoke; lock_held "$name" # closed for writing before it is known to anyone
+  a -v s="$s" -v e="$e" -v d="$d" -v w="$w" -v f="$f" -v x="$sha" -v o="${8:-}" -v h="$(p <<<"$hash_sql")" -v g="${GIT_SHA:-}" <<'S' || die ADOPT_REFUSED
 set role crypto_owner; begin;
-insert into crypto_app.periods(name,database,warmup_from,starts_at,scan_end,drain_end,origin,status,prepared_at,close_facts,owner_decision,config_hash,git_sha)
- values(:'name','crypto_'||:'name',:'w',:'s',:'e',:'d','restored','CLOSED',clock_timestamp(),:'f',nullif(:'o',''),:'h',nullif(:'g','')) on conflict(name) do nothing;
+insert into crypto_app.periods(name,database,warmup_from,starts_at,scan_end,drain_end,origin,status,prepared_at,close_facts,owner_decision,config_hash,git_sha,archive_sha)
+ values(:'name','crypto_'||:'name',:'w',:'s',:'e',:'d','restored','CLOSED',clock_timestamp(),:'f',nullif(:'o',''),:'h',nullif(:'g',''),:'x') on conflict(name) do nothing;
 insert into crypto_app.period_log(name,to_status,note) select :'name','CLOSED','restored from the portable archive' where not exists(select from crypto_app.period_log where name=:'name');
-select set_config('p.v',concat_ws('|',:'name',:'w',:'s',:'e',:'d'),true) \g /dev/null
+select set_config('p.v',concat_ws('|',:'name',:'w',:'s',:'e',:'d',:'x'),true) \g /dev/null
 do $$declare v text[]:=string_to_array(current_setting('p.v'),'|');begin
- if not exists(select from crypto_app.periods where (name,warmup_from,starts_at,scan_end,drain_end,origin)=(v[1],v[2]::timestamptz,v[3]::timestamptz,v[4]::timestamptz,v[5]::timestamptz,'restored') and status in ('CLOSED','ARCHIVED')) then raise exception 'PERIOD_EXISTS_WITH_OTHER_DATES';end if;
+ if not exists(select from crypto_app.periods where (name,warmup_from,starts_at,scan_end,drain_end,origin,archive_sha)=(v[1],v[2]::timestamptz,v[3]::timestamptz,v[4]::timestamptz,v[5]::timestamptz,'restored',v[6]) and status in ('CLOSED','ARCHIVED')) then raise exception 'PERIOD_EXISTS_WITH_OTHER_DATA';end if;
 end$$;
 commit;
 S
-  fence revoke; echo "OK adopted $name" ;;
+  echo "OK adopted $name" ;;
 archive)
   if [[ "$(status)" != ARCHIVED ]]; then
     at CLOSED; need pg_dump pg_restore; t="crypto_verify_$name"; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -161,7 +187,7 @@ archive)
     sq -d postgres -c "revoke connect on database \"crypto_$name\" from crypto_api" -c "alter database \"crypto_$name\" set default_transaction_read_only=on" \
       -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='crypto_$name' and usename in ('crypto_api','crypto_report')" >/dev/null
   fi
-  move CLOSED ARCHIVED ;;
+  moved CLOSED ARCHIVED ;;
 list) a -F ' ' <<<"select name,status,to_char(starts_at at time zone 'UTC','YYYY-MM-DD HH24:MI'),to_char(scan_end at time zone 'UTC','YYYY-MM-DD HH24:MI'),to_char(drain_end at time zone 'UTC','YYYY-MM-DD HH24:MI') from crypto_app.periods order by starts_at" ;;
 *) die 'unknown command' 2 ;;
 esac

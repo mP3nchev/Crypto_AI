@@ -1,0 +1,12 @@
+# Dates of the periods that may be registered from an archive. The arguments of restore_period.sh and period.sh adopt have to equal this file.
+# A line is written from the sources below, never from the arguments of a command.
+#
+# tech3_2026_12, the TECH3 forward test:
+#   starts_at    in the archive: crypto_b7.schedule_origin (scan :02, monitor :05). Compared again with the restored data.
+#   scan_end     in the archive: the view crypto_b7.tech3_slots (240 scans, 720 monitor slots). Compared again with the restored data.
+#   drain_end    not in the archive: the plan of the owner, PROGRESS.md section 1, "Край на drain и SKIPPED". Migration setting.
+#   warmup_from  not in the archive: two hours before the start. Migration setting that only has to satisfy the rules of ops.period;
+#                the old system worked before it as well, and those rows stay in the database.
+#
+# name          warmup_from           starts_at             scan_end              drain_end
+tech3_2026_12   2026-12-17T14:00:00Z  2026-12-17T16:00:00Z  2027-01-16T16:00:00Z  2027-01-20T16:00:00Z
