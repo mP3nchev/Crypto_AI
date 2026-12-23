@@ -1,3 +1,5 @@
+> **LEGACY.** Документът описва по-стара версия и не отговаря на работещата система. Актуалното състояние е в [README](README.md). Причината е в [docs/LEGACY.md](docs/LEGACY.md).
+
 # Technical & Functional Specification: Paper Trading System
 
 **Version:** 1.0 · **Date:** 2026-11-21 · **Based on:** `PAPER_TRADING_FEASIBILITY_AUDIT_2026-11-21.md`

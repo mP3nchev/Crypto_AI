@@ -1,3 +1,5 @@
+> **LEGACY.** Документът описва по-стара версия и не отговаря на работещата система. Актуалното състояние е в [README](README.md). Причината е в [docs/LEGACY.md](docs/LEGACY.md).
+
 # 🔁 Crypto Signal System — N8N Workflow Node Sequence
 
 > Пълна последователност на всички Nodes по редове, базирана на workflow диаграмата.

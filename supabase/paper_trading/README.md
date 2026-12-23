@@ -1,3 +1,5 @@
+> **LEGACY.** Документът описва по-стара версия и не отговаря на работещата система. Актуалното състояние е в [README](../../README.md). Причината е в [docs/LEGACY.md](../../docs/LEGACY.md).
+
 # Paper Trading — Supabase
 
 Implements `PAPER_TRADING_IMPLEMENTATION_SPEC.md`. All financial logic lives in

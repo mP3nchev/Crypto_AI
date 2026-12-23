@@ -1,3 +1,5 @@
+> **LEGACY.** Документът описва по-стара версия и не отговаря на работещата система. Актуалното състояние е в [README](README.md). Причината е в [docs/LEGACY.md](docs/LEGACY.md).
+
 # CRYPTO SIGNAL SYSTEM — SENIOR AUDIT PROMPT
 ## За Claude Code / Opus 4.6
 
