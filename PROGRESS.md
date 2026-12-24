@@ -74,7 +74,7 @@ SHA на самата документация е SHA на commit-а, преда
 | M1-04 | Hostname за func среда, Traefik labels и TLS | M1-03, M1-05, Q3 | `DONE` |
 | M1-05 | CI build на `api`, `dashboard` и `backup` към GHCR | M0-02 | `DONE` |
 | M1-06 | Secrets и PostgreSQL в func среда | M1-03, M1-05 | `DONE` |
-| M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | M1-06, Q1 | `PARTIAL`: off-site копието работи; остават два автоматични прозореца и restore с ключа на собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
+| M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | M1-06, Q1 | `PARTIAL`: off-site копието работи, два автоматични прозореца минаха (24.12, 15:20 и 18:20 UTC); остава restore с ключа на собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
 
 ### Фаза 2: PostgreSQL и SQL
 
