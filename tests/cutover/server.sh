@@ -91,7 +91,7 @@ for i in $(seq 90); do [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc 
 signed; eq 'the reports are the same after the restart' "$(report tech3_2026_12) $(report $NEW)" "$old_report $new_report"
 
 echo '== the server is gone (M6-08, spec 9.3)'
-backup; download; dc down -v >/dev/null 2>&1; root 'rm -rf /w/a/secrets'; rm -rf "$w/src"; i0=$(date +%s)
+backup; download; dc down -v >/dev/null 2>&1; root 'rm -rf /w/a/secrets /w/src'; i0=$(date +%s)
 server b $((PORT + 2)); dc up -d --wait --wait-timeout 120 postgres dashboard >/dev/null 2>&1; login_file; infra=$(($(date +%s)-i0)); r0=$(date +%s); rec=(ops/recover.sh "/in/copy/$set_name" /in/key)
 [[ "$(admin "${rec[@]}")" == 'WOULD restore'* ]]; eq 'a dry run changes nothing' "$(sql postgres "select count(*) from pg_database where datname in ('crypto_app','crypto_$NEW')")" 0
 no RESTORE_crypto_te 'interrupted at the second database' admin bash -c 'pg_restore() { [[ "$*" != *crypto_test* && "$PGDATABASE" != crypto_test* ]] || return 1; command pg_restore "$@"; }; export -f pg_restore; "$@"' _ "${rec[@]}" --execute
