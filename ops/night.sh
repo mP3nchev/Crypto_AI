@@ -7,6 +7,7 @@
 #   node ops/night.mjs compare <directory>                the result
 # Without an open position a night proves only the connection and the schedule. For the engine a moment is chosen BEFORE the test:
 #   night.sh choose <name> <directory>                    a recorded night with an open position, from the restored history
+#                                                       write it down before the first night and give it to every night: MOMENT=<file> night.sh start …
 #   night.sh replay <name> <directory>                    the same night again from the recorded inputs; then "night.mjs replay <directory>"
 # Connection: PG* of a superuser. NIGHT_NOW is only for simulations and marks the result as simulated.
 set -Eeuo pipefail
@@ -21,12 +22,13 @@ active="select (select count(*) from crypto_b5.paper_positions where status in (
 case $cmd in
 start)
   [[ $# == 4 ]] || usage; name=$4; known; own; t=$(hm); [[ $t -ge 1340 && $t -le 1439 ]] || die OUTSIDE_22_20_TO_24_00
+  moment=''; [[ -z "${MOMENT:-}" ]] || { [[ -s "$MOMENT" ]] || die MOMENT_NOT_READABLE; moment=$(sha256sum < "$MOMENT" | cut -d' ' -f1); }
   read -r _ w s e d < <(awk -v n="$name" '$1==n' db/archived_periods.txt) || die PERIOD_NOT_IN_ARCHIVED_PERIODS
   made=$(basename "$(realpath "$2")"); made=${made##*-}; evening=$(now %Y-%m-%d)
   [[ -n "${NIGHT_NOW:-}" ]] || { m=$(date -u -d "$(sed -E 's/^(.{4})(..)(..)T(..)(..)(..)Z$/\1-\2-\3 \4:\5:\6/' <<<"$made")" +'%F %H%M') || die SET_WITHOUT_TIME; [[ "$m" > "$evening 2219" && "$m" < "$evening 2256" ]] || die ARCHIVE_IS_NOT_OF_THIS_EVENING; }
   db/restore_period.sh "$2" "$3" "$name" "$s" "$e" "$d" "$w" --decision 'T10: a copy for one night on a throwaway server.'
   [[ "$(p -c "select count(*) from crypto_b5.paper_monitor_runs where finished_at is null and not probe")" == 0 && "$(p -c "select count(*) from crypto_b4.scan_cycles where finished_at is null")" == 0 ]] || die SOURCE_WAS_WORKING
-  facts=$(p -c "select jsonb_build_object('name','$name','start','$(now %FT%TZ)','simulated',$([[ -n "${NIGHT_NOW:-}" ]] && echo true || echo false),'archive','$(archive_sha "$2")','cursor',($cursors),'active',($active),'scans',(select count(*) from crypto_b4.scan_cycles),'calls',(select count(*) from crypto_b7.calls),'paused',(select paused from crypto_b5.paper_config where run_id='b4'))")
+  facts=$(p -c "select jsonb_build_object('name','$name','start','$(now %FT%TZ)','simulated',$([[ -n "${NIGHT_NOW:-}" ]] && echo true || echo false),'archive','$(archive_sha "$2")','moment',nullif('$moment',''),'cursor',($cursors),'active',($active),'scans',(select count(*) from crypto_b4.scan_cycles),'calls',(select count(*) from crypto_b7.calls),'paused',(select paused from crypto_b5.paper_config where run_id='b4'))")
   # The scans end now, so a Scanner that was started by mistake is refused by the dates and by the status.
   p -v f="$facts" -v t="$(now %FT%TZ)" <<'S'
 set default_transaction_read_only=off; begin; create schema night; create table night.facts(f jsonb not null); insert into night.facts values(:'f');
@@ -52,7 +54,7 @@ morning)
 choose) # the first recorded night in which a position was open at both ends of an hour of the Monitor; written down once
   [[ $# == 3 ]] || usage; name=$2; known; own; mkdir -p "$3"; [[ ! -e "$3/moment.json" ]] || die ALREADY_CHOSEN
   p -c "with n as (select extract(epoch from d+interval '22 hours 30 minutes')::bigint*1000 lo,extract(epoch from d+interval '31 hours 30 minutes')::bigint*1000 hi from (select generate_series(date_trunc('day',min(available_at),'UTC'),max(available_at),interval '1 day') d from crypto_b5.paper_positions) x)
-   select jsonb_build_object('from',lo,'to',hi,'chosen','$(now %FT%TZ)','archive','$(db_comment "crypto_$name" | sed 's/.*=//')','main',count(*) filter(where not s),'skipped',count(*) filter(where s)) from n join (select false s,model_entry_ms a,closed_ms b from crypto_b5.paper_positions union all select true,model_entry_ms,closed_ms from crypto_skip.paper_positions) z on a<lo and coalesce(b,9e18)>lo+3600000
+   select jsonb_build_object('from',lo,'to',hi,'chosen','$(now %FT%TZ)','simulated',$([[ -n "${NIGHT_NOW:-}" ]] && echo true || echo false),'archive','$(db_comment "crypto_$name" | sed 's/.*=//')','main',count(*) filter(where not s),'skipped',count(*) filter(where s)) from n join (select false s,model_entry_ms a,closed_ms b from crypto_b5.paper_positions union all select true,model_entry_ms,closed_ms from crypto_skip.paper_positions) z on a<lo and coalesce(b,9e18)>lo+3600000
    where hi<(select cursor_ms from crypto_b5.paper_config where run_id='b4') group by lo,hi order by (count(*) filter(where not s)>0) desc,lo limit 1" > "$3/moment.json"
   [[ -s "$3/moment.json" ]] || { rm "$3/moment.json"; die NO_NIGHT_WITH_A_POSITION; }; echo "OK $(cat "$3/moment.json")" ;;
 replay)
@@ -61,6 +63,8 @@ replay)
   sq -d postgres -c "create database $copy template \"crypto_$name\" owner crypto_owner" -c "comment on database $copy is 'copy of night.sh'"
   sq -d $copy -v lo="$lo" -v hi="$hi" -f ops/night_replay.sql >/dev/null
   eq=$(sq -d $copy -c "select coalesce(cursor_ms,0) from crypto_b5.paper_config where run_id='b4'"); [[ $eq -gt $lo ]] || die REPLAY_DID_NOT_MOVE
-  p -v hi="$hi" -v eq="$eq" -f ops/night_rows.sql > "$3/history"; sq -d $copy -v hi="$hi" -v eq="$eq" -f ops/night_rows.sql > "$3/replayed"; echo "OK replayed rows=$(wc -l < "$3/replayed")" ;;
+  p -v hi="$hi" -v eq="$eq" -f ops/night_rows.sql > "$3/history"; sq -d $copy -v hi="$hi" -v eq="$eq" -f ops/night_rows.sql > "$3/replayed"
+  # Which archive this history came from, as the server knows it; not copied from the choice.
+  printf '{"archive":"%s","moment":"%s","at":"%s","simulated":%s}\n' "$(db_comment "crypto_$name" | sed 's/.*=//')" "$(sha256sum < "$3/moment.json" | cut -d' ' -f1)" "$(now %FT%TZ)" "$([[ -n "${NIGHT_NOW:-}" ]] && echo true || echo false)" > "$3/replayed.json"; echo "OK replayed rows=$(wc -l < "$3/replayed")" ;;
 *) usage ;;
 esac

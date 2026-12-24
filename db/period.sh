@@ -12,9 +12,11 @@
 #   period.sh adopt <name> <starts_at> <scan_end> <drain_end> <warmup_from> [--decision "text"]   a restored database, as CLOSED
 #   period.sh abort <name> --decision "text"   ACTIVE or DRAINING -> ABORTED: stopped for good after a failed cutover; database and numbers stay
 #   period.sh archive <name>     CLOSED -> ARCHIVED   after a verified restore; read-only
+#   period.sh resume <name> --decision "text"   after ops/recover.sh: allows writing again; needs a proven backup of the new server with every period
 #   period.sh list
 # Connection: PG* of a superuser. Databases cannot share a transaction, so each command first makes the period database safe and changes
 # the register last, in one transaction. After an interruption the status is the old one and the same command is repeated.
+# On an operational server create needs the decision of the stage prepare, warmup and activate the one of start: GATE=<file> APPROVAL=<file> (ops/gate.mjs).
 # One period has one operation at a time (lock_period), and every command that can lead to writing starts with preflight. See period_lib.sh.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."; . backup/lib.sh; . db/period_lib.sh
@@ -62,15 +64,25 @@ quiet() { # calls that began before the fence have to end before anything is cou
 # Exit code 5: the command itself succeeded, but the rights were not brought in line. Repeating it is safe. An earlier error keeps its code.
 settle() {
   (lock_held "$name") || return 5; local st; st=$(status) && [[ -n "$st" ]] || { echo "ERROR REGISTER_NOT_READ the rights of the API are unknown: repeat the command" >&2; return 5; }
-  case $st in WARMUP|ACTIVE|DRAINING) fence grant ;; PLANNED|CLOSED|ABORTED) fence revoke ;; *) true ;; esac || { echo "ERROR RIGHTS_NOT_SET status $st, but the rights of the API do not match it: repeat the command" >&2; return 5; }
+  case $st in WARMUP|ACTIVE|DRAINING) local h=0; held "$name" || h=$?; case $h in 0) fence revoke ;; 1) fence grant ;; *) false ;; esac ;; PLANNED|CLOSED|ABORTED) fence revoke ;; *) true ;; esac || { echo "ERROR RIGHTS_NOT_SET status $st, but the rights of the API do not match it: repeat the command" >&2; return 5; }
 }
 settled() { trap 'rc=$?; settle || { [[ $rc != 0 ]] || rc=5; }; exit $rc' EXIT; }
 moved() { lock_held "$name"; move "$@"; }
 
+decision=''; want_dates=''
+if [[ "$cmd" == create ]]; then
+  [[ $# == 5 || $# == 6 ]] || die 'usage: period.sh create <name> <starts_at> <scan_end> <drain_end> [warmup_from]' 2
+  s=$(date -u -d "$3" +%FT%TZ) && e=$(date -u -d "$4" +%FT%TZ) && d=$(date -u -d "$5" +%FT%TZ) && w=$(date -u -d "${6:-$s - 2 hours}" +%FT%TZ) || die BAD_DATE 2
+  want_dates="$w $s $e $d"
+fi
 case $cmd in
-create|warmup|activate|adopt) lock_period "$name"; preflight "$cmd" "$name" ;;
-cancel|discard|drain|close|abort|archive) lock_period "$name" ;;
+create|warmup|activate|adopt|drain|resume|cancel|discard|close|abort|archive) lock_period "$name"
+  # A register that recover.sh has not finished may still miss a database: nothing goes on before the same recovery is repeated.
+  [[ "$(db_comment "$app")" != 'unfinished recover.sh'* ]] || die RECOVERY_NOT_FINISHED
+  [[ ! "$cmd" =~ ^(warmup|activate|drain)$ ]] || { h=0; held "$name" || h=$?; [[ $h != 0 ]] || die WRITE_HOLD_USE_RESUME; }
+  [[ ! "$cmd" =~ ^(create|warmup|activate|adopt|drain|resume)$ ]] || preflight "$cmd" "$name" ;;
 esac
+note=$decision
 case $cmd in
 init)
   kind=$(sq -d "$app" -c 'select kind from crypto_app.environment' 2>/dev/null) || kind=''
@@ -82,10 +94,8 @@ init)
   db/migrate.sh "$app" app
   [[ -n "$kind" ]] || sq -d "$app" -v k="$want" <<<"insert into crypto_app.environment(kind) values(:'k')" ;;
 create)
-  [[ $# == 5 || $# == 6 ]] || die 'usage: period.sh create <name> <starts_at> <scan_end> <drain_end> [warmup_from]' 2
-  s=$(date -u -d "$3" +%FT%TZ) && e=$(date -u -d "$4" +%FT%TZ) && d=$(date -u -d "$5" +%FT%TZ) && w=$(date -u -d "${6:-$s - 2 hours}" +%FT%TZ) || die BAD_DATE 2
   # The row comes first. A database that exists without a row is not ours and is never touched.
-  a -v s="$s" -v e="$e" -v d="$d" -v w="$w" -v g="${GIT_SHA:-}" -v v="${STRATEGY_VERSION:-FIX}" <<'S' || die CREATE_REFUSED
+  a -v s="$s" -v e="$e" -v d="$d" -v w="$w" -v g="${GIT_SHA:-}" -v v="${STRATEGY_VERSION:-FIX}" -v o="$note" <<'S' || die CREATE_REFUSED
 set role crypto_owner;
 begin;
 select set_config('p.n',:'name',true),set_config('p.v',concat_ws('|',:'w',:'s',:'e',:'d'),true) \g /dev/null
@@ -101,11 +111,13 @@ do $$declare q crypto_app.periods; v text[]:=string_to_array(current_setting('p.
  end if;
 end$$;
 insert into crypto_app.periods(name,database,warmup_from,starts_at,scan_end,drain_end,git_sha,strategy_version) values(:'name','crypto_'||:'name',:'w',:'s',:'e',:'d',nullif(:'g',''),:'v') on conflict(name) do nothing;
+insert into crypto_app.period_log(name,to_status,note) select :'name','PLANNED',:'o' where :'o'<>'' and not exists(select from crypto_app.period_log where name=:'name');
 commit;
 S
   [[ "$(a <<<"select count(*) from pg_database where datname='crypto_'||:'name'")" == 1 ]] || sq -d postgres -c "create database \"crypto_$name\" owner crypto_owner" || die CREATE_DATABASE
   db/migrate.sh "crypto_$name" period
   p -v warmup_from="$w" -v starts_at="$s" -v scan_end="$e" -v drain_end="$d" -f db/period.sql || die PERIOD
+  [[ -z "$note" || "$(p <<<"$hash_sql")" == "$allowed_config" ]] || die 'CONFIG_DIFFERS the created configuration is not the approved one; discard the period'
   verify; fence revoke # until warmup nobody writes, also when the register were wrong
   a -v h="$(p <<<"$hash_sql")" <<<"set role crypto_owner; update crypto_app.periods set prepared_at=coalesce(prepared_at,clock_timestamp()),config_hash=:'h' where name=:'name' and status='PLANNED'"
   echo "OK created $name" ;;
@@ -113,17 +125,26 @@ check) verify; [[ "$(p <<<"$hash_sql")" == "$(a <<<"select config_hash from cryp
 warmup)
   [[ "$(status)" == WARMUP ]] || { at PLANNED; "$0" check "$name" >/dev/null; }
   settled; [[ "$(status)" == WARMUP ]] || fence grant
-  moved PLANNED WARMUP ;;
+  moved PLANNED WARMUP "$note" ;;
 activate)
   [[ "$(status)" == ACTIVE ]] || { at WARMUP; "$0" check "$name" >/dev/null; f=$(facts)
     [[ "$(is "$f" "(j->>'last_monitor') in ('OK:0','EMPTY:0') and (j->>'delayed')::boolean is false")" == t ]] || { echo "$f" >&2; die MONITOR_NOT_PROVEN; }; }
   settled; fence grant # a cancel that was killed may have left the API closed
-  moved WARMUP ACTIVE ;;
+  moved WARMUP ACTIVE "$note" ;;
 cancel) # the Scanner may have been published by mistake: only an untouched period goes back
   [[ "$(status)" == PLANNED ]] || { at WARMUP; settled; fence revoke; quiet; f=$(facts); [[ "$(is "$f" "$clean")" == t ]] || { echo "$f" >&2; die PERIOD_NOT_EMPTY; }; }
   settled; moved WARMUP PLANNED ;;
 discard) moved PLANNED DISCARDED "${3:-}" ;;
 drain) settled; moved ACTIVE DRAINING ;;
+resume)
+  [[ "${3:-}" == --decision && ${#4} -ge 10 ]] || die DECISION_REQUIRED 2
+  st=$(status); [[ "$st" =~ ^(PLANNED|WARMUP|ACTIVE|DRAINING)$ ]] || die "STATUS_IS_${st:-NONE}_NOTHING_TO_RESUME" # PLANNED stays closed until its warmup
+  h=0; held "$name" || h=$?; [[ $h != 2 ]] || die TARGET_CONNECT
+  settled; if [[ $h == 0 ]]; then
+    # The note is written before the hold ends. The comment of the database is the hold itself; settle gives the rights after it.
+    a -v s="$st" -v o="resumed after recovery: $4" <<<"set role crypto_owner; insert into crypto_app.period_log(name,from_status,to_status,note) select :'name',:'s',:'s',:'o' where not exists(select from crypto_app.period_log where name=:'name' and note=:'o' and at>clock_timestamp()-interval '1 hour')"
+    lock_held "$name"; sq -d postgres -c "comment on database \"crypto_$name\" is '$(db_comment "crypto_$name" | sed 's/^finished/resumed/')'"; echo "RESUMED $st"
+  else echo "ALREADY_RESUMED $st"; fi ;;
 close)
   decision=''; [[ "${3:-}" != --decision ]] || { decision=${4:-}; [[ ${#decision} -ge 10 ]] || die DECISION_TOO_SHORT; }
   if [[ "$(status)" != CLOSED ]]; then

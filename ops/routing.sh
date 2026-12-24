@@ -3,7 +3,10 @@
 #   routing.sh show
 #   routing.sh switch  [--execute]    old Dashboard stopped, new one public, checked over HTTPS; when the check fails everything goes back
 #   routing.sh restore [--execute]    the way back: new one not public, old Dashboard started and checked
+# switch --execute needs the decision and the approval of the owner for exactly this stack (ops/gate.mjs permit). restore is the way out and needs neither.
 # Without --execute it only says what it would do. Settings (environment):
+#   GATE, APPROVAL  the decision of the stage "switch" and the file with the line of the owner      JOURNAL  the journal of the plan (ops/cutover.mjs)
+#   ISOLATED=yes  only for a rehearsal: no decision, refused for DATA_CLASS=real
 #   COMPOSE_ENV  the .env file of the new stack; only its line PUBLIC= is changed      COMPOSE_FILE_NEW  default deploy/compose.yaml
 #   OLD_DASHBOARD  name of the container of the old Dashboard      OLD_TEXT  a text that only its first page has
 #   PROBE  optional host:port of Traefik, for a check that does not depend on DNS      PROBE_CA  optional CA file, for tests
@@ -27,17 +30,24 @@ public() { local t; t=$(mktemp "$COMPOSE_ENV.XXXXXX"); sed "s/^PUBLIC=.*/PUBLIC=
 # A new one that cannot start again is stopped: the old one needs the address.
 restore() { public false || dc stop api dashboard >/dev/null 2>&1 || die NEW_DASHBOARD_NOT_CLOSED; old_running || docker start "$OLD_DASHBOARD" >/dev/null || die OLD_DASHBOARD_NOT_STARTED; waits shows_old || die OLD_DASHBOARD_DOES_NOT_ANSWER; }
 docker inspect "$OLD_DASHBOARD" >/dev/null 2>&1 || die OLD_DASHBOARD_NOT_FOUND
+decision=''; journal() { [[ -z "${JOURNAL:-}" ]] || printf '{"at":"%s","action":"%s","decision":"%s"}\n' "$(date -u +%FT%T.%3NZ)" "$1" "$decision" >> "$JOURNAL"; }
+allowed() { # before the first change: this stack, its files, the images of its settings and those that run are those of the decision
+  if [[ "${ISOLATED:-}" == yes ]]; then [[ "$(val DATA_CLASS)" != real ]] || die ISOLATED_WITH_REAL_DATA; return; fi
+  [[ -n "${JOURNAL:-}" ]] && : >> "$JOURNAL" || die JOURNAL_MISSING; local s v=("environment=operational" "project=$project" "host=$host") run=("git_sha=$(node ops/release.mjs --checkout)")
+  for s in postgres api dashboard backup; do v+=("image_$s=$(val "IMAGE_${s^^}")"); run+=("image_$s=$(docker ps --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$s" --format '{{.Image}}')"); done
+  decision=$(node ops/gate.mjs permit switch "${GATE:-}" "${APPROVAL:-}" "${v[@]}") && node ops/gate.mjs permit switch "$GATE" "$APPROVAL" "${run[@]}" >/dev/null || die NOT_ALLOWED; }
 state="old=$(old_running && echo running || echo stopped) public=$(val PUBLIC)"
 case $mode in
   show) echo "$state answers=$(if shows_old; then echo old; elif shows_new; then echo new; else echo nobody; fi)" ;;
   switch)
     for s in api dashboard; do id=$(dc ps -q "$s"); [[ -n "$id" && "$(docker inspect -f '{{.State.Health.Status}}' "$id")" == healthy ]] || die "NEW_${s^^}_NOT_HEALTHY"; done
-    if ! old_running && shows_new; then echo 'OK already new'; exit; fi
+    [[ -z "$go" ]] || allowed
+    if ! old_running && shows_new; then [[ -z "$go" || "$(grep '"action"' "${JOURNAL:-/dev/null}" | tail -1)" == *'"switch"'* ]] || journal switch; echo 'OK already new'; exit; fi
     [[ -n "$go" ]] || { echo "WOULD stop $OLD_DASHBOARD, set PUBLIC=true, check https ($state)"; exit; }
     docker update --restart unless-stopped "$OLD_DASHBOARD" >/dev/null; docker stop "$OLD_DASHBOARD" >/dev/null || die OLD_DASHBOARD_NOT_STOPPED # one address, one owner: never both
-    if public true && waits shows_new; then echo 'OK new'; else echo 'the new Dashboard does not answer; going back' >&2; (restore) || die SWITCH_FAILED_AND_NOT_RESTORED; die SWITCH_FAILED_OLD_RESTORED; fi ;;
+    if public true && waits shows_new; then journal switch; echo 'OK new'; else echo 'the new Dashboard does not answer; going back' >&2; (restore) || die SWITCH_FAILED_AND_NOT_RESTORED; die SWITCH_FAILED_OLD_RESTORED; fi ;;
   restore)
     if old_running && [[ "$(val PUBLIC)" == false ]] && shows_old; then echo 'OK already old'; exit; fi
     [[ -n "$go" ]] || { echo "WOULD set PUBLIC=false, start $OLD_DASHBOARD, check https ($state)"; exit; }
-    restore; echo 'OK old' ;;
+    restore; journal restore; echo 'OK old' ;;
 esac

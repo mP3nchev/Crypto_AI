@@ -1,10 +1,17 @@
 {
+ "kind": "release",
+ "at": "2099-01-01T00:00:00Z",
+ "synthetic": true,
  "test": true,
+ "environment": "operational",
+ "project": "<COMPOSE_PROJECT_NAME>",
+ "host": "<PUBLIC_HOST>",
  "period": {"name": "test_period", "warmup_from": "2099-01-01T14:00:00Z", "starts_at": "2099-01-01T16:00:00Z", "scan_end": "2099-01-31T16:00:00Z", "drain_end": "2099-02-04T16:00:00Z"},
- "approval": "APPROVED PERIOD test_period 2099-01-01T14:00:00Z 2099-01-01T16:00:00Z 2099-01-31T16:00:00Z 2099-02-04T16:00:00Z",
+ "approval": "<the line that node ops/release.mjs prints for this file, confirmed by the owner>",
  "git_sha": "",
  "config_hash": "",
  "images": {"postgres": "", "api": "", "dashboard": "", "backup": ""},
+ "workflows": {"scanner": "", "monitor": "", "skipped": ""},
  "env_file": "/opt/crypto-ai/<instance>/.env",
  "disk": "/",
  "run": {"psql": ["<command that reaches psql as superuser>"], "period": ["<…>", "db/period.sh"], "guard": ["<…>", "backup/guard.sh"]}

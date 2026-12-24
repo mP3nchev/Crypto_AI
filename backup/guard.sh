@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Stops an environment that could hold real data without a recoverable off-site backup.
 #   guard.sh config   the settings: no test key, off-site target, owner key that age accepts. Every real backup runs it first.
-#   guard.sh ready    config and the owner's proof: a downloaded set was decrypted with the private key. Required before real data.
+#   guard.sh ready [database …]    config and the owner's proof, of a set that holds all of these databases: a downloaded set was decrypted with the private key. Required before real data.
 # DATA_CLASS=real is the default. DATA_CLASS=test skips the conditions, must be written explicitly and is refused for production names.
 # Prints one reason per line. Exit code 1 when anything is missing. Prints no key, token or target.
 set -euo pipefail
-mode=${1:-config}; [[ "$mode" == config || "$mode" == ready ]] || { echo 'usage: guard.sh config|ready' >&2; exit 2; }
+mode=${1:-config}; shift || true; [[ "$mode" == config || "$mode" == ready ]] || { echo 'usage: guard.sh config|ready' >&2; exit 2; }
 class=${DATA_CLASS:-real}; bad=0
 no() { echo "REFUSED $1" >&2; bad=1; }
 names="${INSTANCE:-} ${DATABASE:-} ${DATABASES:-}"
@@ -30,8 +30,11 @@ real)
   if [[ "$mode" == ready ]]; then
     # backup.sh encrypts a random number in every off-site set and keeps only its hash. The number can come only from a set that was decrypted.
     read -r word set number < <(grep -h '^PROOF ' "$dir/restore_proof" 2>/dev/null | tail -1) || true
-    if [[ "${word:-}" != PROOF || ! "${number:-}" =~ ^[0-9a-f]{64}$ ]]; then no OWNER_RESTORE_PROOF_MISSING
-    elif [[ ! -s "$rcpt" ]] || ! grep -qxF "$set $(sha256sum <<<"$number" | cut -d' ' -f1) $(sha256sum < "$rcpt" | cut -d' ' -f1)" "${STATE_DIR:-/state}/proofs" 2>/dev/null; then no OWNER_RESTORE_PROOF_INVALID; fi
+    if [[ "${word:-}" != PROOF || ! "${set:-}" =~ ^[A-Za-z0-9]+$ || ! "${number:-}" =~ ^[0-9a-f]{64}$ ]]; then no OWNER_RESTORE_PROOF_MISSING
+    else
+      row=$( [[ ! -s "$rcpt" ]] || grep -E "^$set $(sha256sum <<<"$number" | cut -d' ' -f1) $(sha256sum < "$rcpt" | cut -d' ' -f1)( |$)" "${STATE_DIR:-/state}/proofs" 2>/dev/null | tail -1) || true
+      if [[ -z "$row" ]]; then no OWNER_RESTORE_PROOF_INVALID; else held=" $(cut -s -d' ' -f4- <<<"$row") "; for d in "$@"; do [[ "$held" == *" $d "* ]] || no "PROVEN_SET_WITHOUT $d"; done; fi
+    fi
   fi ;;
 *) no DATA_CLASS_UNKNOWN ;;
 esac

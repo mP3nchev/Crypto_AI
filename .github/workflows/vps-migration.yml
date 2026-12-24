@@ -56,7 +56,7 @@ jobs:
       - run: node n8n/tools/check.mjs
       - run: bash tests/ops/archive_tags.sh
       # The judges of phases 6 and 7 on made-up inputs, and the evidence in the repository: 3 means consistent, with something not proven.
-      - run: node --test --test-reporter=spec tests/cutover/checks.test.mjs
+      - run: node --test --test-reporter=spec tests/cutover/checks.test.mjs tests/cutover/permit.test.mjs
       - run: node ops/evidence.mjs || [ $? -eq 3 ]
 
   n8n:
@@ -202,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin, settle]
+        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin, settle, recover]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

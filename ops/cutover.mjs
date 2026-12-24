@@ -1,7 +1,8 @@
 // M7-04 and the way back: the order in which the workflows of the old and of the new system are published and stopped.
 //   node ops/cutover.mjs check    <plan.json> [--json]                 reads only: who is active, versions, period, Dashboard
 //   node ops/cutover.mjs start    <plan.json> [--until <step>] [--execute]
-//   node ops/cutover.mjs rollback <plan.json> [--execute]
+//   node ops/cutover.mjs rollback <plan.json> [--execute]              the way out after a failure: needs no decision, starts nothing old
+//   node ops/cutover.mjs history  <plan.json> --json                   what was done, when and under which decision, for ops/gate.mjs finish
 // Without --execute nothing is changed and the next step is printed. The same command is repeated after WAIT or after an interruption:
 // what was done is read from n8n and from the register, never from the journal.
 // Exit: 0 done, 1 refused or failed, 4 WAIT (not an error: repeat later). Prints ids of workflows, never names, addresses or keys.
@@ -9,9 +10,11 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { approved } from '../n8n/tools/build.mjs';
+import { permit } from './gate.mjs';
+import { checkout, DATES, differs, FLOWS, running, SERVICES } from './release.mjs';
 import { strict, text } from '../n8n/tools/lib.mjs';
 export const STEPS = ['allowed', 'dashboard', 'workflows', 'old_off', 'warmup', 'prepare_on', 'monitor_proven', 'activate', 'record', 'scanner_on', 'verify'];
-const KINDS = ['scanner', 'monitor', 'skipped'], MARK = /taapi\.io|fapi\.binance\.com|\/internal\/v1\/|crypto_b2_control|crypto_b4_receipts|crypto_skip/, H = 3_600_000, M = 60_000;
+const KINDS = FLOWS, MARK = /taapi\.io|fapi\.binance\.com|\/internal\/v1\/|crypto_b2_control|crypto_b4_receipts|crypto_skip/, H = 3_600_000, M = 60_000;
 class Refused extends Error {} class Wait extends Error {}
 const no = (why) => { throw new Refused(why); }, wait = (why) => { throw new Wait(why); };
 
@@ -59,8 +62,10 @@ export class Cutover {
   allowed() {
     const kind = this.sql('crypto_app', 'select kind from crypto_app.environment'); if (kind !== this.p.environment) no(`this server is ${kind || 'not declared'}, the plan is for ${this.p.environment}`);
     if (kind === 'isolated') return; // local simulations
-    const g = this.p.gate && JSON.parse(readFileSync(this.p.gate, 'utf8')); if (!g || g.decision !== 'GO' || g.stage !== 'start' || g.synthetic !== false || g.period !== this.p.period || !(Date.now() - Date.parse(g.at) < 24 * H && Date.parse(g.at) <= Date.now())) no('no valid GO for the start of this period in the last 24 hours');
-    const a = this.p.approval ? readFileSync(this.p.approval, 'utf8') : ''; if (!a.includes(`APPROVED CUTOVER ${this.p.period}`)) no('the written approval of the owner is missing');
+    // F67-01, F67-07: the decision and the approval are about this plan, this register and the images that run now.
+    const row = JSON.parse(this.sql('crypto_app', `select coalesce((select to_jsonb(p) from crypto_app.periods p where name='${this.p.period}'),'{}')`)), at = (x) => new Date(Date.parse(x) || 0).toISOString().replace('.000Z', 'Z'); let host = ''; try { host = new URL(this.p.public.origin).hostname; } catch { /* refused as another host */ }
+    const actual = { environment: kind, project: this.p.project, host, period: this.p.period, ...Object.fromEntries(DATES.map((k) => [k, at(row[k])])), git_sha: row.git_sha, config_hash: row.config_hash, ...Object.fromEntries(SERVICES.map((k) => [`image_${k}`, this.p.images?.[k]])), ...Object.fromEntries(KINDS.map((k) => [`workflow_${k}`, this.p.new[k].versionId])) };
+    const g = permit('start', this.p.gate, this.p.approval, actual); if (!g.ok) no(g.why); const other = differs(g.release, { git_sha: checkout(), ...running(this.p.project) }); if (other.length) no(`what is here is not what was approved: ${other.join()}`);
   }
   // A slot counts only when the database has its row and n8n has its execution, started by the schedule.
   async proven() {
@@ -71,6 +76,13 @@ export class Cutover {
     const s = f.skipped.at(-1); if (!s?.done) wait('SKIPPED has not finished yet; the next one is at minute 10'); if (!['OK', 'EMPTY'].includes(s.status)) no(`the last SKIPPED ended as ${s.status}`);
     for (const [k, row, minute] of [['monitor', last, 5], ['skipped', s, 10]]) { if (row.slot === null || Math.floor(row.slot / M) % 60 !== minute || row.slot < f.warmup) no(`${k}: the row has no slot of the schedule`); const e = (await runs(k)).filter((x) => { const d = Date.parse(x.startedAt) - row.slot; return d > -5_000 && d < 5 * M; }); if (e.length !== 1 || e[0].mode !== 'trigger' || e[0].status !== 'success') no(`${k}: ${e.length} executions in n8n for the slot of the row`); }
     if (f.now - last.slot > 70 * M) no('the last Monitor is older than one hour');
+  }
+  // F67-03: the log of the register and the journal of ops/routing.sh. Each action carries the sha256 of the decision that allowed it.
+  history() {
+    const names = { PLANNED: 'cancel', WARMUP: 'warmup', ACTIVE: 'activate', DRAINING: 'drain', CLOSED: 'close', ARCHIVED: 'archive', ABORTED: 'abort' }, sha = (t) => /^decision ([0-9a-f]{64})$/.exec(t ?? '')?.[1] ?? null;
+    const log = JSON.parse(this.sql('crypto_app', `select coalesce(jsonb_agg(jsonb_build_object('at',to_char(at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'from',from_status,'to',to_status,'note',note) order by id),'[]') from crypto_app.period_log where name='${this.p.period}'`)).map((x) => ({ action: x.from === null && x.to === 'PLANNED' ? 'create' : names[x.to] ?? x.to, at: x.at, decision: sha(x.note) }));
+    let lines = []; try { lines = readFileSync(this.p.journal, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (e) { if (e.code !== 'ENOENT') no('the journal is not readable'); }
+    return { kind: 'history', at: new Date().toISOString(), synthetic: this.p.environment !== 'operational', period: this.p.period, actions: [...log, ...lines.filter((x) => ['switch', 'restore'].includes(x.action)).map((x) => ({ action: x.action, at: x.at, decision: x.decision ?? null }))] };
   }
   hashes() { return Object.fromEntries(KINDS.map((k) => [k, { ...this.p.new[k], sha256: createHash('sha256').update(text(approved(k, 'http://api.example:8081'))).digest('hex') }])); }
 
@@ -107,10 +119,10 @@ export class Cutover {
 if (process.argv[1]?.endsWith('cutover.mjs')) {
   const [mode, file, ...rest] = process.argv.slice(2), at = rest.indexOf('--until');
   try {
-    if (!['check', 'start', 'rollback'].includes(mode) || !file || rest.some((x, i) => !['--execute', '--until', '--json'].includes(x) && i !== at + 1)) no('usage: cutover.mjs check|start|rollback <plan.json> [--until <step>] [--execute]');
-    const c = new Cutover(JSON.parse(readFileSync(file, 'utf8')), { execute: rest.includes('--execute') && mode !== 'check' });
-    if (mode === 'rollback') await c.rollback(); else if (mode === 'start') await c.start(at < 0 ? undefined : rest[at + 1]);
+    if (!['check', 'start', 'rollback', 'history'].includes(mode) || !file || rest.some((x, i) => !['--execute', '--until', '--json'].includes(x) && i !== at + 1)) no('usage: cutover.mjs check|start|rollback|history <plan.json> [--until <step>] [--execute]');
+    const c = new Cutover(JSON.parse(readFileSync(file, 'utf8')), { execute: rest.includes('--execute') && ['start', 'rollback'].includes(mode) });
+    if (mode === 'rollback') await c.rollback(); else if (mode === 'history') console.log(JSON.stringify(c.history())); else if (mode === 'start') await c.start(at < 0 ? undefined : rest[at + 1]);
     else { const json = rest.includes('--json'); if (json) c.print = () => {}; const workflows = await c.workflows(), period = c.status(); c.say('period', 'IS', period); for (const [k, v] of Object.entries(workflows)) c.say(k, 'IS', v ? 'active' : 'not active'); await c.dashboard(); c.say('dashboard', 'OK');
-      if (json) console.log(JSON.stringify({ kind: 'workflows', at: new Date().toISOString(), synthetic: c.p.environment !== 'operational', period: c.p.period, status: period, dashboard: 'OK', active: workflows, versions: Object.fromEntries(Object.entries(c.p.new).map(([k, x]) => [k, x.versionId])) })); }
+      if (json) console.log(JSON.stringify({ kind: 'workflows', at: new Date().toISOString(), synthetic: c.p.environment !== 'operational', period: c.p.period, status: period, dashboard: 'OK', active: workflows, ids: Object.fromEntries(Object.entries(c.p.new).map(([k, x]) => [k, x.id])), versions: Object.fromEntries(Object.entries(c.p.new).map(([k, x]) => [k, x.versionId])) })); }
   } catch (e) { console.log(`${e instanceof Wait ? 'WAIT' : 'REFUSED'}  ${e instanceof Wait || e instanceof Refused ? e.message : `${e.name}: ${e.cause?.code ?? e.message.split('\n')[0]}`}`); process.exitCode = e instanceof Wait ? 4 : 1; }
 }

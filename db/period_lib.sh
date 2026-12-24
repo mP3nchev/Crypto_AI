@@ -26,9 +26,46 @@ preflight() {
   operational)
     [[ "$class" == real ]] || die MODE_CONFLICT
     [[ "$op" == create || "$mode" == recovery ]] || need=ready
-    DATA_CLASS=real DATABASE="crypto_$n" backup/guard.sh $need >/dev/null || die BACKUP_NOT_READY ;;
+    # Before anything is written the proven copy has to hold every registered period, also the archived and the aborted ones (F67-08).
+    local all=(); if [[ "$op" =~ ^(warmup|activate|drain|resume)$ ]]; then mapfile -t all < <(registered); [[ " ${all[*]} " == *" $app "* ]] || die REGISTER_NOT_READ; fi
+    DATA_CLASS=real DATABASE="crypto_$n" backup/guard.sh $need "${all[@]}" >/dev/null || die BACKUP_NOT_READY
+    decision=''; case $op in create) permit prepare "$n" ;; warmup|activate) permit start "$n" ;; esac ;;
   *) die TARGET_UNKNOWN ;;
   esac
+}
+
+registered() { echo "$app"; sq -d "$app" -c "select database from crypto_app.periods where status<>'DISCARDED' and prepared_at is not null order by 1"; }
+
+# permit <stage> <name>: on an operational server the decision of ops/gate.mjs (GATE) and the line of the owner (APPROVAL) come before the first change
+# (F67-07). The same rules as "permit" in ops/gate.mjs, in SQL, because there is no Node next to the database. Prints nothing; sets $decision to the sha256.
+# Images and workflows are checked by ops/cutover.mjs and ops/routing.sh.
+permit() {
+  local stage=$1 n=$2 out line
+  [[ -s "${GATE:-}" && -s "${APPROVAL:-}" ]] || die "NOT_ALLOWED no decision for $stage"
+  out=$(sq -d "$app" -v j="$(cat "$GATE")" -v s="$stage" -v n="$n" -v w="${want_dates:-}" -v g="${GIT_SHA:-}" <<'S'
+set timezone='UTC';
+with d as (select :'j'::jsonb j), k as (select * from unnest(array['environment','project','host','period','warmup_from','starts_at','scan_end','drain_end','git_sha','config_hash','image_postgres','image_api','image_dashboard','image_backup','workflow_scanner','workflow_monitor','workflow_skipped']) with ordinality x(k,o)),
+r as (select encode(sha256(convert_to(string_agg(k||'='||(j->'release'->>k),E'\n' order by o),'UTF8')),'hex') sha,count(j->'release'->>k) n from d,k),
+c as (select count(*) n,count(distinct x->>'id') ids,count(*) filter(where x->>'result'='GO') ok,count(*) filter(where x->>'stage'=:'s') own from d,jsonb_array_elements(j->'conditions') x),
+-- What is used: the arguments of "create", otherwise the row of the register.
+u as (select coalesce((select concat_ws(' ',to_char(warmup_from,'YYYY-MM-DD"T"HH24:MI:SS"Z"'),to_char(starts_at,'YYYY-MM-DD"T"HH24:MI:SS"Z"'),to_char(scan_end,'YYYY-MM-DD"T"HH24:MI:SS"Z"'),to_char(drain_end,'YYYY-MM-DD"T"HH24:MI:SS"Z"')) from crypto_app.periods where name=:'n' and :'s'<>'prepare'),:'w') dates,
+ case when :'s'='prepare' then :'g' else (select git_sha from crypto_app.periods where name=:'n') end git,(select config_hash from crypto_app.periods where name=:'n' and :'s'<>'prepare') config)
+select case when j->>'kind' is distinct from 'gate' or j->>'stage' is distinct from :'s' then 'no decision for '||:'s'
+ when j->'synthetic' is distinct from 'false' then 'the decision is simulated'
+ when j->>'decision' is distinct from 'GO' or c.n=0 or c.own=0 or c.ok<>c.n or c.ids<>c.n or (j->>'go')::int is distinct from c.n or (j->>'all')::int is distinct from c.n then 'the decision is not GO'
+ when r.n<>17 or j->>'release_sha' is distinct from r.sha then 'the decision contradicts itself'
+ when j->'release'->>'environment'<>'operational' or j->'release'->>'period'<>:'n' then 'the decision is for another period'
+ when (j->>'at')::timestamptz>clock_timestamp() or (j->>'expires_at')::timestamptz<clock_timestamp() or (j->>'expires_at')::timestamptz-(j->>'at')::timestamptz not between interval '1 second' and interval '24 hours' then 'the decision is not in force'
+ when u.dates is distinct from concat_ws(' ',j->'release'->>'warmup_from',j->'release'->>'starts_at',j->'release'->>'scan_end',j->'release'->>'drain_end') then 'the decision is for other dates'
+ when u.git is distinct from j->'release'->>'git_sha' then 'the decision is for another revision'
+ when :'s'<>'prepare' and u.config is distinct from j->'release'->>'config_hash' then 'the decision is for another configuration'
+ else 'OK '||r.sha||' '||(j->'release'->>'config_hash') end from d,r,c,u
+S
+  ) || die 'NOT_ALLOWED the decision is not readable'
+  [[ "$out" =~ ^OK\ ([0-9a-f]{64})\ ([0-9a-f]{32})$ ]] || die "NOT_ALLOWED ${out:-the decision is not readable}"
+  allowed_config=${BASH_REMATCH[2]}; line="APPROVED ${stage^^} $n ${BASH_REMATCH[1]}"
+  tr -d '\r' < "$APPROVAL" | grep -qxF "$line" || die "NOT_ALLOWED the written approval of the owner is missing: $line"
+  decision="decision $(sha256sum < "$GATE" | cut -d' ' -f1)"
 }
 
 # One operation at a time for each period, from the first check to the last change, across both databases. The lock belongs to a session
@@ -56,5 +93,7 @@ archived_dates() {
 }
 # The comment of a restored database: its state and the archive. Only "unfinished" or "verified", and only without a row in the register, may be replaced.
 archive_sha() { sha256sum < "$1/SHA256SUMS" | cut -d' ' -f1; }
+# Databases that recover.sh has brought back stay closed for writing until "period.sh resume": their comment says so, on the server itself.
+held() { local c; c=$(db_comment "crypto_$1") && [[ -n "$c" ]] || return 2; [[ "$c" == *finished\ recover.sh* ]]; } # 2: the server did not answer
 db_comment() { sq -d postgres -c "select coalesce(shobj_description(oid,'pg_database'),'-') from pg_database where datname='$1'"; }
 set_comment() { sq -d postgres -c "comment on database \"$1\" is '$2 restore_period.sh archive=$3'"; }

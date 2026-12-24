@@ -30,7 +30,8 @@ m=2026-12-$((day+1)); archive evening; night b8_test_1 07; archive morning
 q -d postgres -c 'drop database b8_test_1' -c 'drop role anon' -c 'drop role authenticated'; db/period.sh init isolated >/dev/null
 expect OUTSIDE_22_20_TO_24_00 'a night cannot start in the afternoon' env NIGHT_NOW="${e}T15:00Z" $N start /w/evening/* /w/key $name
 expect ARCHIVE_IS_NOT_OF_THIS_EVENING 'with the real clock the archive has to be of this evening' bash -c 'date(){ if [[ "$*" == *"-d now"* ]]; then command date -u -d 2026-12-19T22:40Z "${@: -1}"; else command date "$@"; fi; }; export -f date; '"$N start /w/evening/* /w/key $name"
-NIGHT_NOW="${e}T22:40Z" $N start /w/evening/* /w/key $name | tail -1
+expect MOMENT_NOT_READABLE 'a chosen moment that is not there' env MOMENT=/w/none NIGHT_NOW="${e}T22:40Z" $N start /w/evening/* /w/key $name; echo '{"from":1}' > /w/moment
+MOMENT=/w/moment NIGHT_NOW="${e}T22:40Z" $N start /w/evening/* /w/key $name | tail -1
 eq 'the Monitor is allowed, the Scanner is not' "$(q -d crypto_app -c "select crypto_app.live()->>'scanner_approved'")$(q -d crypto_$name -c "set timezone='UTC'; select scan_end from ops.period")" "false$e 22:00:00+00"
 q -d crypto_$name -c 'set default_transaction_read_only=off' -f db/tests/clock.sql -f db/tests/world.sql -f db/tests/rpc_new.sql -c "select setval('tclock.ids',500000)" -c "$quiet" >/dev/null
 q -d postgres -c "create database b8_test_3 template crypto_$name"
