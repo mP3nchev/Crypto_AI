@@ -55,7 +55,7 @@ select case when j->>'kind' is distinct from 'gate' or j->>'stage' is distinct f
  when j->>'decision' is distinct from 'GO' or c.n=0 or c.own=0 or c.ok<>c.n or c.ids<>c.n or (j->>'go')::int is distinct from c.n or (j->>'all')::int is distinct from c.n then 'the decision is not GO'
  when r.n<>17 or j->>'release_sha' is distinct from r.sha then 'the decision contradicts itself'
  when j->'release'->>'environment'<>'operational' or j->'release'->>'period'<>:'n' then 'the decision is for another period'
- when (j->>'at')::timestamptz>clock_timestamp() or (j->>'expires_at')::timestamptz<clock_timestamp() or (j->>'expires_at')::timestamptz-(j->>'at')::timestamptz not between interval '1 second' and interval '24 hours' then 'the decision is not in force'
+ when ((j->>'at')::timestamptz<=clock_timestamp() and (j->>'expires_at')::timestamptz>=clock_timestamp() and (j->>'expires_at')::timestamptz-(j->>'at')::timestamptz between interval '1 second' and interval '24 hours') is not true then 'the decision is not in force'
  when u.dates is distinct from concat_ws(' ',j->'release'->>'warmup_from',j->'release'->>'starts_at',j->'release'->>'scan_end',j->'release'->>'drain_end') then 'the decision is for other dates'
  when u.git is distinct from j->'release'->>'git_sha' then 'the decision is for another revision'
  when :'s'<>'prepare' and u.config is distinct from j->'release'->>'config_hash' then 'the decision is for another configuration'
