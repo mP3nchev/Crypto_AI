@@ -198,6 +198,23 @@ test('contract: stage with another input fails the whole cycle, without a second
   assert.equal(await rowsOf('crypto_b4.issued'), issued); assert.equal(await rowsOf('crypto_b5.paper_positions'), positions);
 });
 
+// The cells of the table that no other test reaches.
+test('contract: a wrong key, a busy portfolio, an old job, and another input for a symbol that is still waiting', async () => {
+  let s = await state(); const id = await n8n(api, 'receipts', 'b4:USDM:2h:x'); assert.equal(id.status, 400); assert.equal(JSON.parse(id.text).message, 'BAD_ID'); await same('a wrong key', s);
+  const slot = Date.parse('2026-12-19T22:05:00Z'); await at(new Date(slot + 8000)); const g = (await control(monitorTargets(slot))).j; assert.ok(g.job && !g.skip, JSON.stringify(g));
+  for (const [i, t] of g.targets.entries()) assert.equal((await n8n(api, 'control', await page(g.job, i, t))).status, 200);
+  const evaluate = { op: 'paper_evaluate_positions', job: g.job }, pgm = (await import('pg')).default, c = new pgm.Client({ host: '127.0.0.1', port: +process.env.TEST_DB_PORT!, user: 'postgres', password: 'x', database: L }); await c.connect();
+  const [{ run_id }] = await sql(L, 'select run_id from crypto_b5.paper_monitor_runs where id=$1', [g.job]); s = await state();
+  await c.query('begin'); await c.query("select pg_advisory_xact_lock(hashtextextended('b5:'||$1,0))", [run_id]); const busy = await control(evaluate); assert.equal(busy.status, 200); assert.equal(busy.j.status, 'SKIPPED_LOCKED', busy.text); await same('a busy portfolio', s, ['crypto_b5.paper_monitor_runs']); await c.query('rollback'); await c.end();
+  const after = (await control(evaluate)).text; assert.equal((await control(evaluate)).text, after, 'the recorded result');
+  const next = slot + 3600_000; await at(new Date(next + 8000)); const old = (await control(monitorTargets(next))).j; assert.ok(old.job && !old.skip, JSON.stringify(old)); await at(new Date(next + 4 * 3600_000)); s = await state();
+  const stale = await control({ ...evaluate, job: old.job }); assert.equal(stale.j.status, 'STALE_JOB'); await same('an old job is only closed', s, ['crypto_b5.paper_monitor_runs']); s = await state(); assert.equal((await control({ ...evaluate, job: old.job })).text, stale.text); await same('and closed once', s);
+  await monitor('2026-12-20T07:05:00Z'); const T = Date.parse('2026-12-20T08:00:00Z'), b = await bodies(T); await at(new Date(T + 140_000)); await control(b.start); assert.equal((await control(b.select)).status, 200);
+  const bad = structuredClone(b['batch 0']), item = bad.items[0], frame = Object.keys(item.input.short)[0]!, bar = structuredClone(item.input.short[frame][0]); bar[4] = `${+bar[4] + 1}`; item.input.short[frame].push(bar);
+  const x = (await control(bad)).j; assert.equal(x.candidates[item.symbol].status, 'INVALID_DATA', JSON.stringify(x)); assert.equal(x.candidates[item.symbol].reason, 'CONFLICT_CANDLE'); s = await state();
+  assert.equal((await control(b['batch 0'])).j.candidates[item.symbol].reason, 'CONFLICT_CANDLE', 'the good input does not bring it back'); await same('only noted', s, NOTED); assert.equal(+(await sql(L, 'select count(*) n from crypto_b4.scan_results where scan_cycle_id=$1 and symbol=$2', [`b4:USDM:2h:${T}`, item.symbol]))[0].n, 0);
+});
+
 test('numbers go through as text', async () => {
   // A copy of the wrapper that returns its input, in the throwaway database only.
   const [{ d }] = await sql(L, "select pg_get_functiondef('api.control(jsonb)'::regprocedure) d");
