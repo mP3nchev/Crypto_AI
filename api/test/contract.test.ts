@@ -126,6 +126,28 @@ test('interrupted before the commit: nothing is written, and the same call then 
   assert.equal(+(await sql(L, "select count(*) n from crypto_skip.paper_monitor_runs where scheduled_for='2026-12-19T15:10Z'"))[0].n, 1);
 });
 
+// F45-01. In CI one of 208 finishes of an unknown job answered 200. The same thing here on purpose, with the lock held and without it.
+test('one lock for begin and finish: LOCKED only while another call works, nothing is written, and afterwards the call gets its own answer', async () => {
+  const pgm = (await import('pg')).default, client = async () => { const c = new pgm.Client({ host: '127.0.0.1', port: +process.env.TEST_DB_PORT!, user: 'postgres', password: 'x', database: L }); await c.connect(); return c; };
+  const LOCKED = '{"status": "LOCKED"}', unknown = '{"job":"00000000-0000-4000-8000-0000000000ff","pages":[]}', slot = (h: string) => JSON.stringify({ scheduled_for: `2026-12-19T${h}:10:00Z` });
+  const finish = (body: string) => n8n(api, 'skip/finish', body), begin = (h: string) => n8n(api, 'skip/begin', slot(h));
+  const refused = (a: Answer) => { assert.equal(a.status, 400, a.text); assert.equal(JSON.parse(a.text).message, 'UNKNOWN_JOB'); }, locked = (a: Answer) => { assert.equal(a.status, 200); assert.equal(a.text, LOCKED); };
+  let s = await state(); for (let i = 0; i < 20; i++) refused(await finish(unknown)); await same('unknown job, no other call', s);
+  // 1. The lock itself.
+  await at('2026-12-19T16:10:05Z'); const c = await client(); await c.query('begin'); await c.query('select pg_advisory_xact_lock(810,1)');
+  locked(await finish(unknown)); locked(await begin('16')); await same('while the lock is held', s); await c.query('rollback'); refused(await finish(unknown)); await same('after it', s);
+  // 2. A begin that has not ended: made in another session and not committed.
+  await c.query('begin'); const [{ g: held }] = (await c.query("select api.skip_begin('2026-12-19T16:10:00Z') g")).rows; assert.equal(held.status, 'PLANNED');
+  locked(await finish(unknown)); locked(await begin('16')); await same('while a begin works', s); await c.query('rollback'); refused(await finish(unknown)); await same('the begin was given up', s);
+  // 3. A valid finish that works, and a begin at the same time. The row of the job is held, so the finish waits inside its transaction with the lock.
+  const g = JSON.parse((await begin('16')).text); assert.equal(g.status, 'PLANNED'); s = await state();
+  const [{ pages }] = await sql(L, "select t.pages($1::jsonb,'good')::text pages", [JSON.stringify(g.targets)]), body = `{"job":"${g.job}","pages":${pages}}`;
+  await c.query('begin'); await c.query('select 1 from crypto_skip.paper_monitor_runs where id=$1 for update', [g.job]); const working = finish(body);
+  for (let i = 0; ; i++) { const [x] = await sql('postgres', "select count(*)::int n from pg_stat_activity where usename='crypto_api' and wait_event_type='Lock'"); if (x.n) break; assert.ok(i < 200, 'the finish does not wait'); await sleep(25); }
+  locked(await begin('16')); await same('while a finish works', s); await c.query('rollback'); await c.end();
+  const done = await working; assert.match(JSON.parse(done.text).status, /^(OK|EMPTY)$/, done.text); s = await state(); assert.equal((await finish(body)).text, done.text); assert.equal(JSON.parse((await begin('16')).text).status, 'DUPLICATE_SLOT'); refused(await finish(unknown)); await same('after the end', s);
+});
+
 test('contract: Scanner (start, select, batch, done, stage, receipts, confirm)', async () => {
   await monitor('2026-12-19T18:05:00Z');
   const missed = Date.parse('2026-12-19T18:00:00Z'); await at(new Date(missed + 48 * 60_000));

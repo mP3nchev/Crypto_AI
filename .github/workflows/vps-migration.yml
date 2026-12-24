@@ -40,7 +40,7 @@ jobs:
           docker run -d --name pg17 --network host -e PGPORT -e POSTGRES_PASSWORD=postgres \
             -e POSTGRES_INITDB_ARGS="--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8" \
             postgres@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
-          for i in $(seq 60); do psql -Xqd postgres -c 'select 1' >/dev/null 2>&1 && exit 0; sleep 1; done
+          for _ in $(seq 60); do psql -Xqd postgres -c 'select 1' >/dev/null 2>&1 && exit 0; sleep 1; done
           docker logs pg17; exit 1
       - name: Build equals live, strict suites and broken-assert tests
         run: bash scripts/ci/check_live_sql.sh
@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [equal, skipped, faults, scan, smoke]
+        suite: [equal, skipped, faults, scan, smoke, control]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
