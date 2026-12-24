@@ -103,7 +103,28 @@
   {
    "test": "T2",
    "evidence": "H",
-   "name": "every scoring field of the recorded decisions (34 LONG, 38 SHORT, 27 refused before the score)",
+   "name": "recorded decisions compared: LONG",
+   "result": "PASS",
+   "n": 34
+  },
+  {
+   "test": "T2",
+   "evidence": "H",
+   "name": "recorded decisions compared: SHORT",
+   "result": "PASS",
+   "n": 38
+  },
+  {
+   "test": "T2",
+   "evidence": "H",
+   "name": "recorded decisions compared: REJECTED",
+   "result": "PASS",
+   "n": 53
+  },
+  {
+   "test": "T2",
+   "evidence": "H",
+   "name": "every scoring field of the recorded decisions",
    "result": "PASS",
    "n": 99
   },
@@ -324,5 +345,11 @@
   "T5b: the raw answers of Binance for SKIPPED were kept for a part of the hours; C only, db/tests/equal.sh",
   "the 72 hour timeout did not happen in TECH3 up to 23.12.2026; C only"
  ],
- "result_sha256": "3e58ece7b8c4e0a3051f4bf66a74c7c27f7e397582085f6b3b875f8498830f9a"
+ "result_sha256": "3e58ece7b8c4e0a3051f4bf66a74c7c27f7e397582085f6b3b875f8498830f9a",
+ "decisions": {
+  "rows": 99,
+  "LONG": 34,
+  "SHORT": 38,
+  "REJECTED": 53
+ }
 }

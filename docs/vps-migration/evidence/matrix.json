@@ -6,7 +6,7 @@
    "kind": "H",
    "criterion": "schema: functions, columns, constraints, indexes and triggers after a restore",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "only the listed differences",
    "actual": "1 restore checked",
@@ -16,7 +16,7 @@
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -24,17 +24,17 @@
    "kind": "R",
    "criterion": "scoring of every recorded scan through the nodes of the new copy",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "0 differences in score, direction, regime, SL, TP and tier",
-   "actual": "cases 1+33+33, 0 differences",
+   "actual": "cases 1+33+33, 0 differences; recorded decisions LONG 34, SHORT 38, REJECTED 53",
    "data": "synthetic",
    "method": "PASS",
    "status": "NOT PROVEN",
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -42,7 +42,7 @@
    "kind": "H",
    "criterion": "final decision as recorded",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "the same after the restore",
    "actual": "cases 72, 0 differences",
@@ -52,7 +52,7 @@
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -60,7 +60,7 @@
    "kind": "C",
    "criterion": "final decision: one case for each reason of refusal, with made-up Freshness and Book",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "the expected reason",
    "actual": "cases 12+4, 0 differences",
@@ -70,7 +70,7 @@
    "outstanding": "",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -78,7 +78,7 @@
    "kind": "R",
    "criterion": "positions and events from an empty database",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "0 differences in number, status, order, time, price and reason",
    "actual": "rows 317+317, 0 differences",
@@ -88,7 +88,7 @@
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -96,7 +96,7 @@
    "kind": "R",
    "criterion": "money: quantity, fees, slippage, funding, P&L, balance, equity and drawdown",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "exactly equal numeric",
    "actual": "rows 98+98, 0 differences",
@@ -106,7 +106,7 @@
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -114,7 +114,7 @@
    "kind": "R",
    "criterion": "SKIPPED: every independent run",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "0 differences",
    "actual": "rows 188+188, 0 differences",
@@ -124,7 +124,7 @@
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -146,7 +146,7 @@
    "kind": "H",
    "criterion": "reports: at least 6 filters, two time zones, all pages",
    "command": "tests/migration/run.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
    "expected": "the same canonical JSON",
    "actual": "questions 58, 0 differences",
@@ -156,7 +156,7 @@
    "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
    "result": {
     "file": "replay_synthetic.json",
-    "sha256": "569eb1c9ffb1804fa309bb8d3cfc46acc705c1ebebf1b298823e41d91b06a8dd"
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
    }
   },
   {
@@ -206,10 +206,10 @@
    "kind": "R",
    "criterion": "one night from a chosen recorded snapshot with an active position",
    "command": "tests/migration/night.sh; ops/night.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "synthetic night, moved clock",
    "expected": "equal up to the common cursor, only explained boundary minutes",
-   "actual": "20 checks pass",
+   "actual": "48 checks pass",
    "data": "synthetic",
    "method": "PASS",
    "status": "NOT PROVEN",
@@ -220,7 +220,7 @@
    "kind": "LIVE",
    "criterion": "three real nights after the 22:02 scan",
    "command": "ops/night.sh",
-   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
    "fixture": "none",
    "expected": "three nights equal up to the common cursor",
    "actual": "no real night yet",
