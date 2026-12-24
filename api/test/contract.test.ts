@@ -215,6 +215,34 @@ test('contract: a wrong key, a busy portfolio, an old job, and another input for
   assert.equal((await control(b['batch 0'])).j.candidates[item.symbol].reason, 'CONFLICT_CANDLE', 'the good input does not bring it back'); await same('only noted', s, NOTED); assert.equal(+(await sql(L, 'select count(*) n from crypto_b4.scan_results where scan_cycle_id=$1 and symbol=$2', [`b4:USDM:2h:${T}`, item.symbol]))[0].n, 0);
 });
 
+// T8 for every operation that writes. A deferred trigger holds the transaction at its very end, when all the work is done; then the connection is cut.
+test('interrupted at the commit, every operation: an error for the caller, no row, and the same call once more does the work', async () => {
+  const tables = "select format('%I.%I',schemaname,tablename) t from pg_tables where schemaname in ('crypto_b2','crypto_b4','crypto_b5','crypto_b7','crypto_skip')", names = (await sql(L, tables)).map((r) => r.t as string);
+  await sql(L, "create function t.hold() returns trigger language plpgsql as 'begin perform pg_advisory_xact_lock_shared(777,1);return null;end'");
+  for (const t of names) await sql(L, `create constraint trigger hold after insert or update or delete on ${t} deferrable initially deferred for each row execute function t.hold()`);
+  const pgm = (await import('pg')).default, c = new pgm.Client({ host: '127.0.0.1', port: +process.env.TEST_DB_PORT!, user: 'postgres', password: 'x', database: L }); await c.connect(); const cut: string[] = [];
+  const broken = async (name: string, route: string, body: string) => {
+    const s = await state(); await c.query('select pg_advisory_lock(777,1)'); let early = ''; const call = n8n(api, route, body); void call.then((a) => { early = `${a.status} ${a.text.slice(0, 300)}`; }); let pid = 0;
+    for (let i = 0; !pid; i++) { const [x] = await sql('postgres', "select a.pid from pg_stat_activity a join pg_locks k on k.pid=a.pid where a.usename='crypto_api' and k.locktype='advisory' and k.classid=777 and not k.granted"); if (x) pid = x.pid; else { assert.ok(i < 200 && !early, `NOT PROVEN: ${name} does not reach its commit ${early}`); await sleep(20); } }
+    await sql('postgres', 'select pg_terminate_backend($1)', [pid]); const a = await call; assert.ok(a.status >= 500, `${name}: ${a.status} ${a.text}`); await same(`${name}: nothing was written`, s); await c.query('select pg_advisory_unlock(777,1)');
+    const b = await n8n(api, route, body); assert.equal(b.status, 200, `${name}: ${b.text}`); assert.notDeepEqual(await state(), s, `${name}: the second call works`); cut.push(name); return JSON.parse(b.text); };
+  const op = (name: string, body: object) => broken(name, 'control', JSON.stringify({ p: body }));
+  try {
+    await monitor('2026-12-20T09:05:00Z');
+    const T = Date.parse('2026-12-20T10:00:00Z'), b = await bodies(T); await sql(L, 'update crypto_b5.paper_config set paused=null'); await at(new Date(T + 140_000));
+    assert.notEqual((await op('start', b.start)).skip, true); assert.equal((await op('select', b.select)).selection.length, 3); for (const k of ['batch 0', 'batch 1']) assert.ok(!Object.values((await op(k, b[k])).candidates).some((x: any) => x.status === 'INVALID_DATA'));
+    const done = (await control({ ...b.start, op: 'done' })).j, hashes = Object.fromEntries(done.rows.map((r: any) => [r.symbol, r.input_hash])), body = { ...b.stage, signals: b.stage.signals.map((x: any) => ({ ...x, cycle_timestamp: new Date(T).toISOString(), score_snapshot: { ...x.score_snapshot, source_hash: hashes[x.symbol] } })) };
+    const n = await rowsOf('crypto_b4.telegram_signals'); assert.equal((await op('stage', body)).status, 'STAGED'); assert.equal(await rowsOf('crypto_b4.telegram_signals'), n + body.signals.length, 'no second signal');
+    const r = await op('confirm', { ...body, op: 'confirm', verified: true }); assert.notEqual(r.status, 'FAILED', JSON.stringify(r));
+    const slot = Date.parse('2026-12-20T11:05:00Z'); await at(new Date(slot + 8000)); const g = await op('targets', monitorTargets(slot)); assert.ok(g.job && !g.skip && g.targets.length > 1, JSON.stringify(g));
+    await broken('ingest', 'control', await page(g.job, 0, g.targets[0])); for (const [i, t] of g.targets.entries()) if (i) assert.equal((await n8n(api, 'control', await page(g.job, i, t))).status, 200);
+    const e = await op('evaluate', { op: 'paper_evaluate_positions', job: g.job }); assert.ok(['OK', 'EMPTY'].includes(e.status), JSON.stringify(e));
+    await at('2026-12-20T11:10:05Z'); const k = await broken('begin', 'skip/begin', '{"scheduled_for":"2026-12-20T11:10:00Z"}'); assert.equal(k.status, 'PLANNED');
+    const [{ pages }] = await sql(L, "select t.pages($1::jsonb,'good')::text pages", [JSON.stringify(k.targets)]); assert.match((await broken('finish', 'skip/finish', `{"job":"${k.job}","pages":${pages}}`)).status, /^(OK|EMPTY)$/);
+    assert.deepEqual(cut, ['start', 'select', 'batch 0', 'batch 1', 'stage', 'confirm', 'targets', 'ingest', 'evaluate', 'begin', 'finish']);
+  } finally { await c.end(); for (const t of names) await sql(L, `drop trigger hold on ${t}`); await sql(L, 'drop function t.hold()'); }
+});
+
 test('numbers go through as text', async () => {
   // A copy of the wrapper that returns its input, in the throwaway database only.
   const [{ d }] = await sql(L, "select pg_get_functiondef('api.control(jsonb)'::regprocedure) d");

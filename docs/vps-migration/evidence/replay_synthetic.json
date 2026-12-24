@@ -1,0 +1,328 @@
+{
+ "result": "PASS",
+ "data": "synthetic",
+ "scope": "VERIFIED IN ISOLATION with synthetic data; the real period stays NOT PROVEN",
+ "tests": {
+  "T1": {
+   "H": "PASS"
+  },
+  "T2": {
+   "H": "PASS",
+   "R": "PASS",
+   "C": "PASS"
+  },
+  "T2b": {
+   "H": "PASS",
+   "C": "PASS"
+  },
+  "T3": {
+   "H": "PASS",
+   "R": "PASS",
+   "C": "PASS"
+  },
+  "T4": {
+   "H": "PASS",
+   "R": "PASS",
+   "C": "PASS"
+  },
+  "T5": {
+   "H": "PASS",
+   "R": "PASS",
+   "C": "PASS"
+  },
+  "T6": {
+   "H": "PASS",
+   "R": "PASS",
+   "C": "PASS"
+  }
+ },
+ "checks": [
+  {
+   "test": "T1",
+   "evidence": "H",
+   "name": "the restored objects, rows and register are those of the archive (db/restore_period.sh)",
+   "result": "PASS",
+   "n": 1
+  },
+  {
+   "test": "T2",
+   "evidence": "R",
+   "name": "the nodes and their connections from the read of the cycle to the packet are the same",
+   "result": "PASS",
+   "n": 1
+  },
+  {
+   "test": "T2",
+   "evidence": "C",
+   "name": "controlled cases, LONG and SHORT: old and new give the same text",
+   "result": "PASS",
+   "n": 123
+  },
+  {
+   "test": "T2",
+   "evidence": "C",
+   "name": "and each gives the status or the reason of refusal that it was made for",
+   "result": "PASS",
+   "n": 43
+  },
+  {
+   "test": "T2b",
+   "evidence": "C",
+   "name": "controlled cases, LONG and SHORT: old and new give the same text",
+   "result": "PASS",
+   "n": 12
+  },
+  {
+   "test": "T2b",
+   "evidence": "C",
+   "name": "and each gives the status or the reason of refusal that it was made for",
+   "result": "PASS",
+   "n": 4
+  },
+  {
+   "test": "T2",
+   "evidence": "C",
+   "name": "a changed limit in one node is noticed",
+   "result": "PASS",
+   "n": 1
+  },
+  {
+   "test": "T2",
+   "evidence": "R",
+   "name": "the inputs of every scan, read with the old and the new function",
+   "result": "PASS",
+   "n": 33
+  },
+  {
+   "test": "T2",
+   "evidence": "R",
+   "name": "every recorded scan again: old and new give the same text",
+   "result": "PASS",
+   "n": 33
+  },
+  {
+   "test": "T2",
+   "evidence": "H",
+   "name": "every scoring field of the recorded decisions (34 LONG, 38 SHORT, 27 refused before the score)",
+   "result": "PASS",
+   "n": 99
+  },
+  {
+   "test": "T2b",
+   "evidence": "H",
+   "name": "the recorded refusals, without those that depend on the unrecorded minutes",
+   "result": "PASS",
+   "n": 72
+  },
+  {
+   "test": "T3",
+   "evidence": "R",
+   "name": "the recorded inputs through the old and the new engine: every column",
+   "result": "PASS",
+   "n": 317
+  },
+  {
+   "test": "T3",
+   "evidence": "H",
+   "name": "and the result is the recorded history",
+   "result": "PASS",
+   "n": 317
+  },
+  {
+   "test": "T3",
+   "evidence": "R",
+   "name": "the new engine once more",
+   "result": "PASS",
+   "n": 317
+  },
+  {
+   "test": "T3",
+   "evidence": "C",
+   "name": "slippage of 0.051 % instead of 0.05 % is noticed",
+   "result": "PASS",
+   "n": 317
+  },
+  {
+   "test": "T4",
+   "evidence": "R",
+   "name": "the recorded inputs through the old and the new engine: every column",
+   "result": "PASS",
+   "n": 98
+  },
+  {
+   "test": "T4",
+   "evidence": "H",
+   "name": "and the result is the recorded history",
+   "result": "PASS",
+   "n": 98
+  },
+  {
+   "test": "T4",
+   "evidence": "R",
+   "name": "the new engine once more",
+   "result": "PASS",
+   "n": 98
+  },
+  {
+   "test": "T4",
+   "evidence": "C",
+   "name": "slippage of 0.051 % instead of 0.05 % is noticed",
+   "result": "PASS",
+   "n": 98
+  },
+  {
+   "test": "T5",
+   "evidence": "R",
+   "name": "the recorded inputs through the old and the new engine: every column",
+   "result": "PASS",
+   "n": 188
+  },
+  {
+   "test": "T5",
+   "evidence": "H",
+   "name": "and the result is the recorded history",
+   "result": "PASS",
+   "n": 188
+  },
+  {
+   "test": "T5",
+   "evidence": "R",
+   "name": "the new engine once more",
+   "result": "PASS",
+   "n": 188
+  },
+  {
+   "test": "T5",
+   "evidence": "C",
+   "name": "slippage of 0.051 % instead of 0.05 % is noticed",
+   "result": "PASS",
+   "n": 188
+  },
+  {
+   "test": "T3",
+   "evidence": "C",
+   "name": "controlled positions, old and new: every column",
+   "result": "PASS",
+   "n": 243
+  },
+  {
+   "test": "T4",
+   "evidence": "C",
+   "name": "controlled accounts, old and new: balance and equity",
+   "result": "PASS",
+   "n": 411
+  },
+  {
+   "test": "T3",
+   "evidence": "C",
+   "name": "each scenario ended as it was made to (TIMEOUT, DATA_GAP, BUSY_SYMBOL, INVALID_LOSS, TP3, STOP, OPEN_LIMIT, RISK_LIMIT, NEED_TRADES, NO_TOUCH, LIQUIDATION_UNVERIFIED, BELOW_MINIMUM)",
+   "result": "PASS",
+   "n": 43
+  },
+  {
+   "test": "T3",
+   "evidence": "C",
+   "name": "profit and loss calculated by hand",
+   "result": "PASS",
+   "n": 3
+  },
+  {
+   "test": "T6",
+   "evidence": "R",
+   "name": "the reports of the old RPC and of the new wrapper: filters, two time zones, pages, details, SKIPPED",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "wrong questions get the same refusal",
+   "result": "PASS",
+   "n": 5
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "the same questions to an empty period",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "H",
+   "name": "the archived period answers like the one before the archive",
+   "result": "PASS",
+   "n": 1
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "the two time zones put money on different days",
+   "result": "PASS",
+   "n": 5
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "deliberate difference 1 is noticed",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "deliberate difference 2 is noticed",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "deliberate difference 3 is noticed",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "deliberate difference 4 is noticed",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "deliberate difference 5 is noticed",
+   "result": "PASS",
+   "n": 58
+  },
+  {
+   "test": "T6",
+   "evidence": "C",
+   "name": "deliberate difference 6 is noticed",
+   "result": "PASS",
+   "n": 58
+  }
+ ],
+ "contents": {
+  "SHORT TP3": 7,
+  "SHORT STOP": 16,
+  "LONG STOP": 14,
+  "LONG TP3": 9,
+  "LONG BUSY_SYMBOL": 8,
+  "SHORT BUSY_SYMBOL": 10,
+  "LONG OPEN": 1,
+  "SKIPPED LONG STOP": 2,
+  "SKIPPED LONG TP3": 6,
+  "SKIPPED SHORT TP3": 3,
+  "SKIPPED SHORT STOP": 6,
+  "SKIPPED SHORT OPEN": 1
+ },
+ "reports": 58,
+ "limits": [
+  "T2b: the minutes of B4 Freshness and the moment of the decision were not recorded, so the freshness check is C only",
+  "T5b: the raw answers of Binance for SKIPPED were kept for a part of the hours; C only, db/tests/equal.sh",
+  "the 72 hour timeout did not happen in TECH3 up to 23.12.2026; C only"
+ ],
+ "result_sha256": "3e58ece7b8c4e0a3051f4bf66a74c7c27f7e397582085f6b3b875f8498830f9a"
+}

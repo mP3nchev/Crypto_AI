@@ -156,6 +156,7 @@ jobs:
         with:
           node-version: 22
       - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: npm install --no-save --ignore-scripts alasql@4.23.5
       - run: tests/migration/selftest.sh
       - run: tests/migration/night.sh
       - run: tests/cutover/export.sh
