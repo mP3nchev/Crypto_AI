@@ -213,7 +213,7 @@
    "data": "synthetic",
    "method": "PASS",
    "status": "NOT PROVEN",
-   "outstanding": "choose the snapshot with an active position from the final archive; A3 confirms the choice"
+   "outstanding": "choose and record the snapshot with an active position from an available historical archive before the first of the three nights (ops/night.sh choose), replay it, then A3"
   },
   {
    "id": "T10",
@@ -227,7 +227,7 @@
    "data": "none",
    "method": "NOT PROVEN",
    "status": "NOT PROVEN",
-   "outstanding": "three nights on the isolated server, no scans and no TAAPI (deploy/RUNBOOK.md)",
+   "outstanding": "three different nights on the isolated server with simulated=false and the recorded choice of the replay, no scans and no TAAPI (deploy/RUNBOOK.md)",
    "nights": []
   }
  ]
