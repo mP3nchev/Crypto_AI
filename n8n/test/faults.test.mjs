@@ -11,7 +11,7 @@ const equal = (x) => { assert.equal(result(x.b), result(x.a)); return x; };
 const good = (x) => { equal(x); assert.deepEqual([x.b.status, x.b.error], ['success', null]); return x; };
 const next = async () => { h++; if (h % 2 === 0 && h <= 8) good(await both('scanner')); const x = good(await both('monitor')); await same(); return x; };
 before(async () => { s = await up(); for (const k of ['monitor', 'scanner']) { await s.add(k); await s.add(k, true); await s.add(k, false, `second ${k}`); } good(await both('monitor')); await next(); await next(); await next(); });
-after(async () => { await s?.end(); down(); });
+after(async () => { try { await s?.end(); } finally { down(); } });
 
 for (const [name, fault] of [
   ['429', { status: 429, headers: { 'retry-after': '4' } }], ['500', { status: 500 }], ['no answer', { hang: 40000 }], ['an empty page of trades', { kind: '/klines', status: 200, text: '[]' }],

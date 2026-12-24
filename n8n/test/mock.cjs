@@ -43,7 +43,7 @@ const serve = async (req, res) => {
   try {
     if (fault?.hang) return void setTimeout(() => req.socket.destroy(), fault.hang);
     if (fault?.status || fault?.text !== undefined) return send(fault.status ?? 200, fault.text ?? '{"code":-1,"msg":"synthetic"}', fault.headers);
-    if (host === 'gate') { const a = await gate(req, body, fault); if (!a) { line.status = 'dropped'; return req.socket.destroy(); } return send(a.status, a.body, { 'content-type': a.type }); }
+    if (host === 'gate') { const a = await gate(req, body, fault); if (!a) { line.status = 'dropped'; return req.socket.destroy(); } line.answer = a.body.toString().slice(0, 3e6); return send(a.status, a.body, { 'content-type': a.type }); }
     if (host === 'old.test') {
       const call = u.pathname.split('/').pop();
       try { const lost = (t) => { if (fault?.drop) { line.status = 'dropped'; return req.socket.destroy(); } send(200, t); }; return lost(call === 'crypto_b2_control' ? await one("select rpc.control(($1::jsonb)->'p')::text v", [body.toString()]) : await one('select rpc.receipts($1)::text v', [u.searchParams.get('cycle_key')])); } catch (e) { return send(400, JSON.stringify({ code: e.code, message: e.message })); }

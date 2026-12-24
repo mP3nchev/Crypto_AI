@@ -1,6 +1,6 @@
 // Makes the working copies in n8n/work from n8n/base: the same input always gives the same files, and CI compares them.
 //   node n8n/tools/build.mjs                             write n8n/work/{monitor,scanner,skipped}.json
-//   node n8n/tools/build.mjs import <kind> <api url>     print one copy with the address of the API, for the import into n8n
+//   node n8n/tools/build.mjs import <kind> <api url>     print one copy with the address of the API, for the import into n8n; kind may also be smoke (M4-07)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { read } from './lib.mjs';
 const root = new URL('../..', import.meta.url).pathname;
@@ -62,11 +62,26 @@ const skipped = () => ({
   connections: link({ 'SK HH10 UTC': 'Config', Config: 'Period', Period: 'SK Slot', 'SK Slot': 'SK Begin', 'SK Begin': 'SK Plan', 'SK Plan': 'SK Has pages', 'SK Has pages': ['SK Requests', 'SK Pages'], 'SK Requests': 'SK Binance', 'SK Binance': 'SK Check',
     'SK Check': 'SK Retry', 'SK Retry': ['SK Wait', 'SK Pages'], 'SK Wait': 'SK Again', 'SK Again': 'SK Binance again', 'SK Binance again': 'SK Pages', 'SK Pages': 'SK Finish', 'SK Finish': 'SK Report' }),
 });
+// M4-07 only: the Scanner for one start by hand with at most three requests to TAAPI, repeats included. Whatever would make a fourth stops the
+// execution before it is sent. The schedule is switched off, so nothing but a person can start this copy, published or not. It is made when needed and is not in n8n/work.
+export const BUDGET = 3;
+export const smoke = () => {
+  const w = copy('scanner', 'Crypto Signal System (smoke test, by hand only)'), at = (name) => w.nodes.find((n) => n.name === name), guard = 'Smoke Budget', stop = 'Smoke Stop';
+  at('B7 Scan UTC').disabled = true;
+  for (const [call, node0, code] of [['B2 TAAPI', guard, `// Requests of the earlier rounds of this execution, and those that would go out now.\nlet sent=0;\nfor(let i=0;i<$runIndex;i++)sent+=$('B2 Expand TAAPI').all(0,i).length;\nconst now=$input.all();\nif(sent+now.length>${BUDGET})throw Error('SMOKE_BUDGET '+sent+' sent, '+now.length+' refused');\nreturn now;`],
+    ['B1 HTTP POST TAAPI BULK', stop, `throw Error('SMOKE_BUDGET the old call to TAAPI is not part of this test');`]]) {
+    for (const outs of Object.values(w.connections)) for (const out of outs.main) for (const e of out ?? []) if (e.node === call) e.node = node0;
+    const [x, y] = at(call).position; w.nodes.push(node(node0, 'code', 2, [x - 110, y + 160], { jsCode: code })); w.connections[node0] = { main: to(call) };
+    at(call).parameters.options.redirect = { redirect: { followRedirects: false } }; delete at(call).retryOnFail; // an answer that points elsewhere would be one more request
+  }
+  return w;
+};
 export const build = { monitor: () => copy('monitor', 'Crypto AI - PAPER MONITOR (func)'), scanner: () => copy('scanner', 'Crypto Signal System (func)'), skipped };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [mode, kind, api] = process.argv.slice(2);
   if (mode === 'import') {
-    if (!build[kind] || !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(api ?? '')) throw Error('build.mjs import <monitor|scanner|skipped> <http://address:port>');
-    process.stdout.write(JSON.stringify(build[kind]()).replaceAll(API, api));
+    const make = { ...build, smoke };
+    if (!make[kind] || !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(api ?? '')) throw Error('build.mjs import <monitor|scanner|skipped|smoke> <http://address:port>');
+    process.stdout.write(JSON.stringify(make[kind]()).replaceAll(API, api));
   } else { mkdirSync(`${root}n8n/work`, { recursive: true }); for (const [k, f] of Object.entries(build)) writeFileSync(`${root}n8n/work/${k}.json`, JSON.stringify(f(), null, 1) + '\n'); }
 }

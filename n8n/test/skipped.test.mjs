@@ -24,7 +24,7 @@ before(async () => {
   for (let i = 0; i < 4; i++) { await day(); ok(await s.fire('skipped', SLOT())); await twin(); }
   await same();
 });
-after(async () => { await s?.end(); down(); });
+after(async () => { try { await s?.end(); } finally { down(); } });
 
 test('the bytes of Binance reach the database: n8n does not write the numbers again', async () => {
   h++; const text = '[[1.10,  2, 12345678901234567890, "é"]]', plan = JSON.stringify({ status: 'PLANNED', job: '00000000-0000-4000-8000-00000000ffff', targets: [{ kind: 'mark', symbol: 'BTCUSDT', lo: 1, hi: 2 }, { kind: 'mark', symbol: 'BTCUSDT', lo: 1, hi: 3 }] });
