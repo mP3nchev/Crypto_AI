@@ -10,6 +10,7 @@
 #   period.sh drain <name>       ACTIVE -> DRAINING   after the last scan
 #   period.sh close <name> [--decision "text"]         DRAINING -> CLOSED
 #   period.sh adopt <name> <starts_at> <scan_end> <drain_end> <warmup_from> [--decision "text"]   a restored database, as CLOSED
+#   period.sh abort <name> --decision "text"   ACTIVE or DRAINING -> ABORTED: stopped for good after a failed cutover; database and numbers stay
 #   period.sh archive <name>     CLOSED -> ARCHIVED   after a verified restore; read-only
 #   period.sh list
 # Connection: PG* of a superuser. Databases cannot share a transaction, so each command first makes the period database safe and changes
@@ -61,14 +62,14 @@ quiet() { # calls that began before the fence have to end before anything is cou
 # Exit code 5: the command itself succeeded, but the rights were not brought in line. Repeating it is safe. An earlier error keeps its code.
 settle() {
   (lock_held "$name") || return 5; local st; st=$(status) && [[ -n "$st" ]] || { echo "ERROR REGISTER_NOT_READ the rights of the API are unknown: repeat the command" >&2; return 5; }
-  case $st in WARMUP|ACTIVE|DRAINING) fence grant ;; PLANNED|CLOSED) fence revoke ;; *) true ;; esac || { echo "ERROR RIGHTS_NOT_SET status $st, but the rights of the API do not match it: repeat the command" >&2; return 5; }
+  case $st in WARMUP|ACTIVE|DRAINING) fence grant ;; PLANNED|CLOSED|ABORTED) fence revoke ;; *) true ;; esac || { echo "ERROR RIGHTS_NOT_SET status $st, but the rights of the API do not match it: repeat the command" >&2; return 5; }
 }
 settled() { trap 'rc=$?; settle || { [[ $rc != 0 ]] || rc=5; }; exit $rc' EXIT; }
 moved() { lock_held "$name"; move "$@"; }
 
 case $cmd in
 create|warmup|activate|adopt) lock_period "$name"; preflight "$cmd" "$name" ;;
-cancel|discard|drain|close|archive) lock_period "$name" ;;
+cancel|discard|drain|close|abort|archive) lock_period "$name" ;;
 esac
 case $cmd in
 init)
@@ -133,6 +134,12 @@ close)
     # The numbers stay as they are. Only the owner's decision and the facts at that moment are recorded.
     a -v f="$f" -v o="$decision" <<<"set role crypto_owner; begin; update crypto_app.periods set close_facts=:'f',owner_decision=nullif(:'o','') where name=:'name' and status='DRAINING'; select crypto_app.move(:'name','DRAINING','CLOSED',nullif(:'o','')); commit"
   else settled; echo ALREADY_CLOSED; fi ;;
+abort) # nothing is closed, calculated or corrected: open positions stay open in the record
+  [[ "${3:-}" == --decision && ${#4} -ge 10 ]] || die DECISION_REQUIRED 2
+  st=$(status); [[ "$st" =~ ^(ACTIVE|DRAINING|ABORTED)$ ]] || die "STATUS_IS_${st}_NOT_ACTIVE"
+  settled; if [[ "$st" == ABORTED ]]; then echo ALREADY_ABORTED; else
+    fence revoke; quiet; f=$(facts); lock_held "$name"
+    a -v s="$st" -v f="$f" -v o="$4" <<<"set role crypto_owner; begin; update crypto_app.periods set close_facts=:'f',owner_decision=:'o' where name=:'name' and status=:'s'; select crypto_app.move(:'name',:'s','ABORTED',:'o'); commit"; fi ;;
 adopt) # called by db/restore_period.sh after every check of the restored data; nothing is calculated or corrected
   [[ $# == 6 || ( $# == 8 && "$7" == --decision && ${#8} -ge 10 ) ]] || die 'usage: period.sh adopt <name> <starts_at> <scan_end> <drain_end> <warmup_from> [--decision "text of 10 or more"]' 2
   s=$(date -u -d "$3" +%FT%TZ) && e=$(date -u -d "$4" +%FT%TZ) && d=$(date -u -d "$5" +%FT%TZ) && w=$(date -u -d "$6" +%FT%TZ) || die BAD_DATE 2

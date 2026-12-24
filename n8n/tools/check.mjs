@@ -4,7 +4,7 @@
 //   node n8n/tools/check.mjs work <candidate.json> <kind>    a working copy against the base; kind: monitor, scanner or skipped
 //   node n8n/tools/check.mjs export <export.json> <kind> <api url> [active]   what n8n gives back against the approved copy, field by field
 import { readFileSync } from 'node:fs';
-import { build, smoke, API, BUDGET, CREDENTIAL } from './build.mjs';
+import { approved, build, smoke, API, BUDGET, CREDENTIAL } from './build.mjs';
 import { read, sanitize, reachable, references, subset, compare, findSecrets, text, PLACEHOLDER, strict } from './lib.mjs';
 const root = new URL('../..', import.meta.url).pathname;
 const allowed = read(root + 'n8n/allowed-changes.json');
@@ -45,8 +45,6 @@ function working(kind, w) {
     ['the schedule, in UTC', text(crons(w)) === text(CRON[kind]) && w.settings.timezone === 'UTC', crons(w).join()], ['no error workflow', !w.settings.errorWorkflow],
     ['no Supabase address, old credential or fixed date', external(w).length === 0, external(w).join()], ['no other host', hosts(w).length === 0, hosts(w).join()], ['no secret-like value', findSecrets(w).length === 0, findSecrets(w).join()]];
 }
-// What has to be in n8n: the file in n8n/work with the address of the API.
-export const approved = (kind, api) => { if (!/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(api ?? '')) throw Error('the address of the API is missing'); return JSON.parse((kind === 'smoke' ? JSON.stringify(smoke()) : readFileSync(`${root}n8n/work/${kind}.json`, 'utf8')).replaceAll(API, api)); };
 const [mode, file, kind, api, state] = process.argv.slice(2);
 if (mode === 'live') {
   const d = compare(read(`${root}n8n/archive/${kind}.full.json`), sanitize(read(file)));

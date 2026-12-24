@@ -14,11 +14,12 @@ export const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const docker = (...a) => execFileSync('docker', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }).trim();
 const IP = (c) => docker('inspect', c, '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}');
 export const names = { db: `${id}-db`, api: `${id}-api`, mock: `${id}-mock`, n8n: `${id}-n8n` }, ORIGIN = 'https://crypto.example', LOGIN = { username: 'owner', password: 'synthetic password 1' };
-export const token = secret(), START = Date.parse('2026-12-17T13:00:00Z'); // from here the clock only goes forward: the loops of n8n would wait for the old time
+export const place = dir, token = secret(), START = Date.parse('2026-12-17T13:00:00Z'); // from here the clock only goes forward: the loops of n8n would wait for the old time
 export function down() { for (const c of Object.values(names)) try { docker('rm', '-fv', c); } catch { /* not started */ } try { docker('network', 'rm', id); } catch { /* not made */ } rmSync(dir, { recursive: true, force: true }); }
 const until = async (what, f, s = 90) => { const end = Date.now() + s * 1000; let last; while (Date.now() < end) { try { const r = await f(); if (r) return r; } catch (e) { last = e; } await sleep(200); } throw Error(`${what}: ${last ?? 'no answer'}`); };
 
-export async function up() {
+export async function up(...setup) { // setup: another script for the databases than api/test/setup.sh, and the databases whose clock moves
+  const [script = ['api/test/setup.sh', 'load'], databases = ['crypto_live1', 'crypto_twin1']] = setup;
   for (const d of ['clock', 'tls', 'secrets', 'test']) mkdirSync(join(dir, d));
   chmodSync(dir, 0o755); const file = (n, t) => { writeFileSync(join(dir, n), t); chmodSync(join(dir, n), 0o644); };
   file('clock/offset', `${START - Date.now()}`); for (const f of ['clock.cjs', 'mock.cjs']) { cpSync(`${root}n8n/test/${f}`, join(dir, 'test', f)); chmodSync(join(dir, 'test', f), 0o644); }
@@ -33,11 +34,11 @@ export async function up() {
   docker('run', '-d', '--name', names.db, '--network', id, '--network-alias', 'db', '-v', `${root}:/repo:ro`, '-w', '/repo', '-e', 'THROWAWAY=yes', '-e', 'PGHOST=127.0.0.1', '-e', 'PGUSER=postgres', '-e', 'POSTGRES_PASSWORD=x', '-e', 'PGPASSWORD=x',
     '-e', 'POSTGRES_INITDB_ARGS=--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8 --encoding=UTF8', '--entrypoint', 'docker-entrypoint.sh', 'crypto-ai-backup:dev', 'postgres', '-c', 'timezone=UTC', '-c', 'fsync=off', '-c', 'listen_addresses=*');
   await until('PostgreSQL', () => docker('exec', names.db, 'psql', '-XqAtc', 'select 1') === '1');
-  docker('exec', names.db, 'bash', 'api/test/setup.sh', 'load');
+  docker('exec', names.db, 'bash', ...script);
   docker('run', '-d', '--name', names.mock, '--network', id, ...['fapi.binance.com', 'v2.taapi.io', 'old.test', 'gate'].flatMap((a) => ['--network-alias', a]), '-v', `${dir}/clock:/clock:ro`, '-v', `${dir}/tls:/tls:ro`, '-v', `${dir}/test:/test:ro`, 'crypto-ai-api:dev', 'node', '/test/mock.cjs');
   docker('run', '-d', '--name', names.api, '--network', id, '--network-alias', 'api', '--memory', '192m', '-v', `${dir}/secrets:/s:ro`, ...Object.entries({ DB_HOST: 'db', DB_PORT: 5432, TOKEN_FILE: '/s/token', API_PASSWORD_FILE: '/s/api', REPORT_PASSWORD_FILE: '/s/report', LOGIN_FILE: '/s/login', PUBLIC_ORIGIN: ORIGIN, TRUSTED_PROXY: '127.0.0.1', BACKUP_STATUS_FILE: '/s/none', INTERNAL_PORT: 8081, PUBLIC_PORT: 8080 }).flatMap(([k, v]) => ['-e', `${k}=${v}`]), 'crypto-ai-api:dev');
   docker('run', '-d', '--name', names.n8n, '--network', id, '-v', `${dir}/clock:/clock:ro`, '-v', `${dir}/tls:/tls:ro`, '-v', `${dir}/test:/test:ro`, ...Object.entries({ NODE_OPTIONS: '--require /test/clock.cjs', NODE_EXTRA_CA_CERTS: '/tls/ca.pem', N8N_LISTEN_ADDRESS: '0.0.0.0', N8N_DIAGNOSTICS_ENABLED: false, N8N_VERSION_NOTIFICATIONS_ENABLED: false, N8N_TEMPLATES_ENABLED: false, N8N_PERSONALIZATION_ENABLED: false, N8N_SECURE_COOKIE: false, N8N_SCHEDULER_EXECUTOR_INTERVAL: 1, N8N_SCHEDULER_MATERIALIZATION_INTERVAL: 2, GENERIC_TIMEZONE: 'Europe/Sofia' }).flatMap(([k, v]) => ['-e', `${k}=${v}`]), N8N);
-  const s = new Stack(); await s.ready(); await until('mock', async () => (await fetch(`${s.mock}/log`)).ok); await until('API', async () => (await fetch(`http://${IP(names.api)}:8081/healthz`)).ok);
+  const s = new Stack(); s.databases = databases; await s.ready(); await until('mock', async () => (await fetch(`${s.mock}/log`)).ok); await until('API', async () => (await fetch(`http://${IP(names.api)}:8081/healthz`)).ok);
   await s.login(); return s;
 }
 // n8n stores the data of an execution as one flat list in which strings of digits point to other entries.
@@ -73,13 +74,13 @@ export class Stack {
   async add(kind, old = false, key = old ? `old ${kind}` : kind, change = () => {}) {
     const w = JSON.parse(JSON.stringify(old ? read(`${root}n8n/base/${kind}.json`) : kind === 'smoke' ? smoke() : read(`${root}n8n/work/${kind}.json`)).replaceAll(API, 'http://gate:8081').replaceAll(PLACEHOLDER, 'http://old.test:8081'));
     w.nodes.forEach((n, i) => { n.id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`; for (const [t, c] of Object.entries(n.credentials ?? {})) { const k = this.credential[c.name]; if (k?.type !== t) throw Error(`credential ${c.name}`); c.id = k.id; } });
-    change(w); const r = await this.rest('POST', '/workflows', { ...w, name: key, active: false }); this.ids[key] = { id: r.id, versionId: r.versionId, trigger: w.nodes.find((n) => n.type.endsWith('.scheduleTrigger')).name }; this.seen[key] = new Set(); return r;
+    const name = change(w) ?? key; const r = await this.rest('POST', '/workflows', { ...w, name, active: false }); this.ids[key] = { id: r.id, versionId: r.versionId, trigger: w.nodes.find((n) => n.type.endsWith('.scheduleTrigger')).name }; this.seen[key] = new Set(); return r;
   }
   async sql(database, text, params = []) { let p = this.pools.get(database); if (!p) { p = new pg.Pool({ host: IP(names.db), user: 'postgres', password: 'x', database, max: 2 }); p.on('error', () => {}); this.pools.set(database, p); } return (await p.query(text, params)).rows; }
   // The clock file is replaced in one step. Written in place it is empty for a moment; whoever read it then saw the real date, and the scheduler of
   // n8n, which plans its next look by the clock, slept until that date: no execution, no error. `torn` does that on purpose.
   async torn() { const f = join(dir, 'clock/offset'), was = readFileSync(f); writeFileSync(f, ''); await sleep(3000); writeFileSync(`${f}.new`, was); renameSync(`${f}.new`, f); await sleep(120); }
-  async clock(ms, wall = ms) { const f = join(dir, 'clock/offset'); writeFileSync(`${f}.new`, `${wall - Date.now()}`); renameSync(`${f}.new`, f); for (const d of ['crypto_live1', 'crypto_twin1']) await this.sql(d, 'update tclock.t set ts=$1', [new Date(ms).toISOString()]); await sleep(120); }
+  async clock(ms, wall = ms) { const f = join(dir, 'clock/offset'); writeFileSync(`${f}.new`, `${wall - Date.now()}`); renameSync(`${f}.new`, f); for (const d of this.databases) await this.sql(d, 'update tclock.t set ts=$1', [new Date(ms).toISOString()]); await sleep(120); }
   async faults(list = []) { await fetch(`${this.mock}/faults`, { method: 'POST', body: JSON.stringify(list) }); }
   async log() { return (await fetch(`${this.mock}/log`)).json(); }
   async executions(kind) { return (await this.rest('GET', `/executions?limit=20&filter=${encodeURIComponent(JSON.stringify({ workflowId: this.ids[kind].id }))}`)).results; }

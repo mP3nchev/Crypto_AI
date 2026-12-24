@@ -76,6 +76,8 @@ export const smoke = () => {
   }
   return w;
 };
+// What has to be in n8n: the file in n8n/work with the address of the API.
+export const approved = (kind, api) => { if (!/^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(api ?? '')) throw Error('the address of the API is missing'); return JSON.parse((kind === 'smoke' ? JSON.stringify(smoke()) : JSON.stringify(read(`${root}n8n/work/${kind}.json`))).replaceAll(API, api)); };
 export const build = { monitor: () => copy('monitor', 'Crypto AI - PAPER MONITOR (func)'), scanner: () => copy('scanner', 'Crypto Signal System (func)'), skipped };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [mode, kind, api] = process.argv.slice(2);
