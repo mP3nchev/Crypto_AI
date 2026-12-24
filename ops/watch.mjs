@@ -55,7 +55,7 @@ export const resourcesConflict = (x) => measuredOn(x) || (near(value(x, 'hours')
 export const dayConflict = (x, written) => time(x.to) - time(x.from) !== 24 * H ? 'not exactly 24 hours' : time(x.to) + value(x, 'window')[1] * H <= written + M ? '' : 'it was read after the report was written';
 export function observationConflict(x) {
   const span = (time(x.to) - time(x.from)) / H, lag = value(x, 'cover');
-  return measuredOn(x, 'resources.') || (!only(value(x, 'one'), JSON.stringify([x.period, x.workflows])) ? 'its days are of another period or of other workflows than it says' : !near(value(x, 'resources.hours'), span - (lag[0] + lag[1]) / 60) ? 'its hours do not fit its times' : '');
+  return measuredOn(x, 'resources.') || (!only(value(x, 'one'), JSON.stringify([x.period, x.workflows])) ? 'its days are of another period or of other workflows than it says' : !near(value(x, 'resources.hours'), span - (lag[0] + lag[1]) / 60) ? 'its hours do not fit its times' : time(x.to) - lag[1] * M > time(x.at) + M ? 'its samples are later than the report' : '');
 }
 
 export function resources(list, { hours, limits = LIMITS, planned = [] }) {
