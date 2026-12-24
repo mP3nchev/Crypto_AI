@@ -257,7 +257,7 @@ APPROVED <PREPARE|SWITCH|START> <период> <release_sha от решение�
 | `audit.json` | `audit: "A3"`, `result: "ACCEPTED"`, `archive_sha`, `revision` (същата като `git_sha` в `release.json`), `conditions: []` |
 | `backup.json` | `restore`: редът `OK restored set=… from=offsite tables=… match=yes`; `guard`: `OK ready class=real` |
 | `release.json` | `environment`, `project`, `host`, `period`, `approval`, `git_sha`, `config_hash`, `images`, `workflows` (одобрените `versionId`) |
-| `recovery.json` | `result`, `from: "offsite"`, `application_seconds`, `recovered`: целият последен ред на `ops/recover.sh`, `OK recovered set=… databases=… archive=… required=… restored=…`. Комплектът трябва да е взет след архивирането на TECH3: регистърът в него трябва да съдържа и архивната база |
+| `recovery.json` | `result`, `from: "offsite"`, `application_seconds`, `recovered`: целият последен ред на `ops/recover.sh`, `OK recovered set=… databases=… archive=… required=… restored=… archived=…`. Комплектът трябва да е взет след `archive.json`; `archived` трябва да съдържа TECH3 със същия sha256 като `sums` в `export.json` |
 | `visual.json` | `result: "APPROVED"` |
 
 **Връщане.** Спира новите workflows, връща стария Dashboard и прави криптиран dump на новата база. Старите workflows не се пускат сами: решава собственикът. Ако стъпка не успее, повторете същата команда.
@@ -292,6 +292,8 @@ ops/recover.sh <изтеглен комплект> <identity файл> --execute
 | Изпълненията в n8n за същия ден | `node ops/watch.mjs executions watch.json <от> <до> > executions-<дата>.json` |
 | Първите 24 часа (M7-06) | `node ops/watch.mjs day day-<дата>.json --executions executions-<дата>.json --json > $OPS/day.json` |
 | 14 дни (M7-07) | `node ops/watch.mjs period <директория> --days 14 --json > $OPS/observation.json` |
+
+14-те дни започват от `starts_at` или точно 24 часа след него, веднага след отчета за първите 24 часа. По-късно начало е `NO-GO`, защото оставя дни без наблюдение.
 
 `from` и `to` са на кръгъл час и точно 24 часа един от друг. Програмата сама знае графика: Scanner в :02 на четните часове от 08 до 22 UTC, Monitor в :05 и SKIPPED в :10 на всеки час. Друга минута е `FAIL`.
 

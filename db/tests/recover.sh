@@ -14,6 +14,7 @@ all='first second third fourth'; state() { for d in $all; do echo "$d $(q -d "cr
 
 echo '== The server with one period of each kind'
 $P init isolated >/dev/null; mk first 4; $P warmup first >/dev/null; put first DRAINING; $P close first >/dev/null; $P archive first >/dev/null
+sum=$(printf 'd%.0s' $(seq 64)); q -d crypto_app -c "update crypto_app.periods set origin='restored',archive_sha='$sum' where name='first'"
 mk second 200; live second ACTIVE; $P abort second --decision 'Stopped in this test.' >/dev/null; mk fifth 900; $P discard fifth >/dev/null; mk fourth 600; mk third 400; live third DRAINING
 for d in $all; do q -d "crypto_$d" -c "set default_transaction_read_only=off" -c "update crypto_b5.paper_config set since_at='2030-01-0$((${#d}-3))'"; done # each has something of its own
 eq 'four periods and a discarded one' "$(for d in $all fifth; do echo "$d=$(st "$d")"; done | xargs)" 'first=ARCHIVED second=ABORTED third=DRAINING fourth=PLANNED fifth=DISCARDED'
@@ -44,7 +45,7 @@ fails() { AT=$1 bash -c 'pg_restore() { [[ "${PGDATABASE:-}" != "$AT" || "$*" ==
 expect RESTORE_crypto_second 'stopped at the third database' fails crypto_second; eq 'no register: the API knows no period' "$(ours)" 'crypto_first crypto_fourth crypto_second'; expect TARGET_UNKNOWN 'and no period can be resumed' $P resume fourth --decision 'Too early in this test.'
 expect RESTORE_crypto_app 'stopped at the register' fails crypto_app; unread() { bash -c 'psql() { [[ "$*" != *"where status='"'ARCHIVED'"'"* ]] || return 3; command psql "$@"; }; export -f psql; "$@"' _ "${R[@]}" --execute; }; expect REGISTER_NOT_READ 'the archived periods cannot be read: not finished' unread; expect RECOVERY_NOT_FINISHED 'an unfinished register allows nothing' $P resume third --decision 'Too early in this test.'
 five=crypto_app,crypto_first,crypto_fourth,crypto_second,crypto_third
-"${R[@]}" --execute > "$tmp/out"; eq 'the same command goes on: what is whole is kept' "$(grep -c '^OK already' "$tmp/out") $(grep -c '^OK restored' "$tmp/out") $(tail -1 "$tmp/out")" "4 1 OK recovered set=$(basename "$set") databases=5 archive=$(sha256sum < "$set/SHA256SUMS" | cut -d' ' -f1) required=$five restored=$five"
+"${R[@]}" --execute > "$tmp/out"; eq 'the same command goes on: what is whole is kept' "$(grep -c '^OK already' "$tmp/out") $(grep -c '^OK restored' "$tmp/out") $(tail -1 "$tmp/out")" "4 1 OK recovered set=$(basename "$set") databases=5 archive=$(sha256sum < "$set/SHA256SUMS" | cut -d' ' -f1) required=$five restored=$five archived=crypto_first:$sum"
 eq 'every period is named with what is next' "$(sed -n 's/^PERIOD \([a-z]* [A-Z]* \(closed\|nothing\)\).*/\1/p' "$tmp/out" | sort | xargs)" 'first ARCHIVED nothing fourth PLANNED closed second ABORTED nothing third DRAINING closed'
 eq 'rows, register and log are those before the disaster' "$(state)" "$before"
 eq 'the rights: archived read only, nobody writes' "$(for d in $all; do rights "$d"; done | xargs -n5 | paste -sd,)" 'f on f f t,t off f f t,t off f f t,t off f f t'

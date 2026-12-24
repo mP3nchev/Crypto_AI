@@ -22,7 +22,7 @@ export const night = (day, o = {}) => ({ result: 'PASS', simulated: false, start
 export const matrix = () => ({ criteria: Object.entries(REQUIRED).flatMap(([id, kinds]) => kinds.map((kind) => ({ id, kind, criterion: 'x', command: 'tests/migration/run.sh', sha, fixture: 'f', expected: '0', actual: '0', data: kind === 'C' ? 'synthetic' : 'real', method: 'PASS', status: 'PASS', outstanding: '' }))) });
 export const NOW = Date.parse('2099-01-01T12:00:00Z');
 // The last line of ops/recover.sh.
-export const recovered = (required = ['crypto_app', 'crypto_tech3_2026_12', 'crypto_test_stopped'], restored = required, n = restored.length, set = '20981228T000000Z') => `OK recovered set=${set} databases=${n} archive=${h64} required=${required.join()} restored=${restored.join()}`;
+export const recovered = (required = ['crypto_app', 'crypto_tech3_2026_12', 'crypto_test_stopped'], restored = required, n = restored.length, set = '20981228T000000Z', archived = `crypto_tech3_2026_12:${h64}`) => `OK recovered set=${set} databases=${n} archive=${h64} required=${required.join()} restored=${restored.join()} archived=${archived}`;
 const left = { QUEUED: 0, PENDING: 0, OPEN: 0, AMBIGUOUS: 0 }, pass = { result: 'PASS' }, NUMBERS = { disk: 60 * GB, memory: 5 * GB };
 const counted = () => { const n = slots(Date.parse(P.starts_at), Date.parse(P.scan_end)); return [n.scan, n.monitor, n.scan, n.monitor]; };
 const measured72 = resources(series(73, NOW - 103 * H), { hours: 72 });
