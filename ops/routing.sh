@@ -34,7 +34,7 @@ decision=''; journal() { [[ -z "${JOURNAL:-}" ]] || printf '{"at":"%s","action":
 allowed() { # before the first change: this stack, its files, the images of its settings and those that run are those of the decision
   if [[ "${ISOLATED:-}" == yes ]]; then [[ "$(val DATA_CLASS)" != real ]] || die ISOLATED_WITH_REAL_DATA; return; fi
   [[ -n "${JOURNAL:-}" ]] && : >> "$JOURNAL" || die JOURNAL_MISSING; local s v=("environment=operational" "project=$project" "host=$host") run=("git_sha=$(node ops/release.mjs --checkout)")
-  for s in postgres api dashboard backup; do v+=("image_$s=$(val "IMAGE_${s^^}")"); run+=("image_$s=$(docker ps --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$s" --format '{{.Image}}')"); done
+  for s in postgres api dashboard backup; do v+=("image_$s=$(val "IMAGE_${s^^}")"); run+=("image_$s=$(docker ps --no-trunc --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$s" --format '{{.Image}}')"); done
   decision=$(node ops/gate.mjs permit switch "${GATE:-}" "${APPROVAL:-}" "${v[@]}") && node ops/gate.mjs permit switch "$GATE" "$APPROVAL" "${run[@]}" >/dev/null || die NOT_ALLOWED; }
 state="old=$(old_running && echo running || echo stopped) public=$(val PUBLIC)"
 case $mode in

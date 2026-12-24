@@ -18,7 +18,7 @@ const GIT = `#!/bin/sh\ncase "$1" in status) [ ! -e "$MOCK/changed" ] || echo ' 
 const DOCKER = `#!/bin/sh
 echo "docker $*" >> "$MOCK/calls"
 case "$*" in
-  "ps "*) for s in postgres api dashboard backup; do case "$*" in *service=$s*) cat "$MOCK/image_$s";; esac; done;;
+  "ps "*) for s in postgres api dashboard backup; do case "$*" in *--no-trunc*service=$s*) cat "$MOCK/image_$s";; *service=$s*) sed 's/@sha256:.*//' "$MOCK/image_$s";; esac; done;; # like docker: no digest without --no-trunc
   "inspect -f {{.State.Running}} old-dashboard") cat "$MOCK/old";;
   "inspect -f {{.State.Health.Status}} "*) echo healthy;;
   "inspect old-dashboard") ;;
