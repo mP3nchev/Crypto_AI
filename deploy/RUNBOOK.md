@@ -164,7 +164,9 @@ PGDATABASE=crypto_restore /opt/backup/restore.sh latest /path/to/key crypto_func
 | `PROVEN_SET_WITHOUT <база>` | Провереното off-site копие не съдържа този период. Добавете базата в `BACKUP_DATABASES`, нов backup, restore и `restore_proof` |
 | `WRITE_HOLD_USE_RESUME` | Сървърът е възстановен. Записът е забранен до `resume` |
 | `RECOVERY_NOT_FINISHED` | Повторете същата команда `ops/recover.sh` |
-| `CONFIG_DIFFERS` | Настройките на базата не са одобрените. Нужен е преглед |
+| `CONFIG_DIFFERS` | Настройките, които са в базата сега, не са одобрените. Статусът не е сменен. Нужен е преглед; не променяйте регистъра |
+| `REGISTER_NOT_READ` | Списъкът на периодите не е прочетен докрай. Нищо не е променено. Проверете базата и повторете |
+| `PERIOD_NOT_PREPARED` | Периодът липсва в регистъра или `create` не е завършил |
 | `UNFINISHED_COPY_OF_ANOTHER_ARCHIVE`, `DATABASE_EXISTS` | Базата с това име не е недовършено копие на същия архив. Скриптът няма да я изтрие |
 | `REGISTERED_…_DIFFERS` | Периодът вече е записан и не съвпада с архива. Нищо не е променено; нужен е преглед |
 
@@ -255,7 +257,7 @@ APPROVED <PREPARE|SWITCH|START> <период> <release_sha от решение�
 | `audit.json` | `audit: "A3"`, `result: "ACCEPTED"`, `archive_sha`, `revision` (същата като `git_sha` в `release.json`), `conditions: []` |
 | `backup.json` | `restore`: редът `OK restored set=… from=offsite tables=… match=yes`; `guard`: `OK ready class=real` |
 | `release.json` | `environment`, `project`, `host`, `period`, `approval`, `git_sha`, `config_hash`, `images`, `workflows` (одобрените `versionId`) |
-| `recovery.json` | `result`, `from: "offsite"`, `application_seconds`, `recovered`: редът `OK recovered set=… databases=…` |
+| `recovery.json` | `result`, `from: "offsite"`, `application_seconds`, `recovered`: целият последен ред на `ops/recover.sh`, `OK recovered set=… databases=… archive=… required=… restored=…`. Комплектът трябва да е взет след архивирането на TECH3: регистърът в него трябва да съдържа и архивната база |
 | `visual.json` | `result: "APPROVED"` |
 
 **Връщане.** Спира новите workflows, връща стария Dashboard и прави криптиран dump на новата база. Старите workflows не се пускат сами: решава собственикът. Ако стъпка не успее, повторете същата команда.
@@ -290,6 +292,8 @@ ops/recover.sh <изтеглен комплект> <identity файл> --execute
 | Изпълненията в n8n за същия ден | `node ops/watch.mjs executions watch.json <от> <до> > executions-<дата>.json` |
 | Първите 24 часа (M7-06) | `node ops/watch.mjs day day-<дата>.json --executions executions-<дата>.json --json > $OPS/day.json` |
 | 14 дни (M7-07) | `node ops/watch.mjs period <директория> --days 14 --json > $OPS/observation.json` |
+
+`from` и `to` са на кръгъл час и точно 24 часа един от друг. Програмата сама знае графика: Scanner в :02 на четните часове от 08 до 22 UTC, Monitor в :05 и SKIPPED в :10 на всеки час. Друга минута е `FAIL`.
 
 Код 0 е `PASS`, 1 е `FAIL`, 3 е `NOT PROVEN`: дупка в пробите, липсващ ден или твърде кратко време.
 

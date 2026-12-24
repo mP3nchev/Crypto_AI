@@ -4,7 +4,7 @@
 # A suite counts only when it exits with 0, prints ALL PASS and has made at least the number of checks written here.
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
-declare -A checks=([baseline]=26 [rights]=52 [migrations]=29 [equal]=9 [equal_full]=9 [skip]=52 [period]=87 [first_scan]=22 [batches]=11 [restore]=59 [admin]=140 [settle]=14 [recover]=52)
+declare -A checks=([baseline]=26 [rights]=52 [migrations]=29 [equal]=9 [equal_full]=9 [skip]=52 [period]=87 [first_scan]=22 [batches]=11 [restore]=59 [admin]=145 [settle]=14 [recover]=53)
 order=(baseline rights migrations equal equal_full skip period first_scan batches restore admin settle recover); [[ $# == 0 ]] || order=("$@")
 img=${TEST_IMAGE:-crypto-ai-backup:dev}; logs=$(mktemp -d); id=dbt$$
 trap 'for s in "${order[@]}"; do docker rm -f "$id-$s" >/dev/null 2>&1 || true; done; rm -rf "$logs"' EXIT
