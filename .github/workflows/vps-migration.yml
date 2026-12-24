@@ -55,6 +55,9 @@ jobs:
           node-version: 22
       - run: node n8n/tools/check.mjs
       - run: bash tests/ops/archive_tags.sh
+      # The judges of phases 6 and 7 on made-up inputs, and the evidence in the repository: 3 means consistent, with something not proven.
+      - run: node --test --test-reporter=spec tests/cutover/checks.test.mjs
+      - run: node ops/evidence.mjs || [ $? -eq 3 ]
 
   n8n:
     name: Workflows in n8n (${{ matrix.suite }})
@@ -63,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [equal, skipped, faults, scan, smoke, control]
+        suite: [equal, skipped, faults, breaks, scan, smoke, control]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -142,6 +145,37 @@ jobs:
           docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
       - run: npm install --no-save --prefix dashboard/e2e playwright@1.63.0 && npx --prefix dashboard/e2e playwright install --with-deps chromium
       - run: dashboard/e2e/run.sh ${{ matrix.suite }}
+
+  phase6:
+    name: Replay T1 to T6, a night of T10, final export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: tests/migration/selftest.sh
+      - run: tests/migration/night.sh
+      - run: tests/cutover/export.sh
+
+  phase7:
+    name: Rehearsal of cutover, way back and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --prefix api
+      - run: |
+          docker build -q -f api/Dockerfile -t crypto-ai-api:dev .
+          docker build -q -f dashboard/Dockerfile -t crypto-ai-dashboard:dev .
+          docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: node --test --test-reporter=spec --test-timeout=900000 tests/cutover/cutover.test.mjs
+      - run: tests/cutover/server.sh
 
   integration:
     name: Scanner to Dashboard

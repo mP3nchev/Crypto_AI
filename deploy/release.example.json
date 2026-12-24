@@ -1,0 +1,11 @@
+{
+ "test": true,
+ "period": {"name": "test_period", "warmup_from": "2099-01-01T14:00:00Z", "starts_at": "2099-01-01T16:00:00Z", "scan_end": "2099-01-31T16:00:00Z", "drain_end": "2099-02-04T16:00:00Z"},
+ "approval": "APPROVED PERIOD test_period 2099-01-01T14:00:00Z 2099-01-01T16:00:00Z 2099-01-31T16:00:00Z 2099-02-04T16:00:00Z",
+ "git_sha": "",
+ "config_hash": "",
+ "images": {"postgres": "", "api": "", "dashboard": "", "backup": ""},
+ "env_file": "/opt/crypto-ai/<instance>/.env",
+ "disk": "/",
+ "run": {"psql": ["<command that reaches psql as superuser>"], "period": ["<…>", "db/period.sh"], "guard": ["<…>", "backup/guard.sh"]}
+}

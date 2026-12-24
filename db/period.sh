@@ -106,7 +106,7 @@ S
   [[ "$(a <<<"select count(*) from pg_database where datname='crypto_'||:'name'")" == 1 ]] || sq -d postgres -c "create database \"crypto_$name\" owner crypto_owner" || die CREATE_DATABASE
   db/migrate.sh "crypto_$name" period
   p -v warmup_from="$w" -v starts_at="$s" -v scan_end="$e" -v drain_end="$d" -f db/period.sql || die PERIOD
-  verify
+  verify; fence revoke # until warmup nobody writes, also when the register were wrong
   a -v h="$(p <<<"$hash_sql")" <<<"set role crypto_owner; update crypto_app.periods set prepared_at=coalesce(prepared_at,clock_timestamp()),config_hash=:'h' where name=:'name' and status='PLANNED'"
   echo "OK created $name" ;;
 check) verify; [[ "$(p <<<"$hash_sql")" == "$(a <<<"select config_hash from crypto_app.periods where name=:'name'")" ]] || die CONFIG_CHANGED; echo "OK $name $(status) $(facts)" ;;

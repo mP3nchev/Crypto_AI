@@ -1,0 +1,42 @@
+// The decision GO or NO-GO for one stage (TECHNICAL_SPEC 11.3). Reads files only; asks no server and changes nothing.
+//   node ops/gate.mjs <stage> <directory with the inputs> [--evidence <matrix.json>] [--json]
+// Stages, in the order of the plan: prepare (M7-03), switch (M7-05), start (M7-04), finish (end of the 14 days, before Phase 8).
+// A stage asks for its own conditions and for all earlier ones, never for later ones.
+// GO needs every condition. Missing, unreadable, too old, contradictory or synthetic is NO-GO. Exit: 0 GO, 1 NO-GO, 2 wrong call.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { validate } from './evidence.mjs';
+const H = 3_600_000, root = new URL('..', import.meta.url).pathname; export const STAGES = ['prepare', 'switch', 'start', 'finish'];
+const time = (x) => typeof x === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(x) ? Date.parse(x) : NaN, hash = (x) => /^[0-9a-f]{64}$/.test(x ?? '');
+export function decide(stage, input, evidence, now = Date.now()) {
+  const list = [], level = STAGES.indexOf(stage), add = (from, name, need, good) => { if (STAGES.indexOf(from) > level) return; let why = ''; try { why = need?.() || ''; if (!why && good) why = good() === true ? '' : 'the condition is not met'; } catch { why = 'the input is not complete'; } list.push({ stage: from, name, result: why ? 'NO-GO' : 'GO', why }); };
+  // An input counts when it is there, of this kind, real, not from the future and not older than allowed.
+  const has = (k, hours = Infinity) => () => { const x = input[k]; if (x === undefined) return `${k}.json is missing`; if (x === null || typeof x !== 'object' || x.kind !== k) return `${k}.json is not readable`; if (x.synthetic !== false) return `${k}.json is synthetic`; const t = time(x.at); if (!(t <= now + 60_000)) return `${k}.json has no valid time`; if (now - t > hours * H) return `${k}.json is older than ${hours} h`; return ''; };
+  const i = input, later = (a, b) => time(i[a].at) >= time(i[b].confirmed_at ?? i[b].at), same = (k) => i[k].period === i.release.period.name;
+  add('prepare', 'evidence T1 to T10', () => evidence?.result === 'PASS' ? '' : evidence ? [`${evidence.bad.length} contradictions or failures, ${evidence.open.length} not proven`, ...evidence.bad, ...evidence.open].join('; ') : 'no matrix');
+  add('prepare', 'final export of TECH3', has('export'), () => i.export.period === 'tech3_2026_12' && time(i.export.at) >= Date.parse('2027-01-20T16:15:00Z') && hash(i.export.sums) && i.export.facts.main_drained === true && i.export.facts.skipped_drained === true);
+  add('prepare', 'no open or unresolved position, or a written decision about exactly these', has('export'), () => { const f = i.export.facts, left = [...['main', 'skipped'].flatMap((p) => ['AMBIGUOUS', 'OPEN', 'PENDING', 'QUEUED'].map((s) => [`${p}.${s}`, f[p][s]])), ...['skip_waiting', 'gaps', 'paused', 'unfinished'].map((k) => [k, f[k]])]; if (left.some(([, n]) => !Number.isInteger(n) || n < 0)) return false; const t = left.filter(([, n]) => n).map(([k, n]) => `${k}=${n}`); return t.length ? t.every((x) => i.export.left.split(' ').includes(x)) && i.export.left.split(' ').length === t.length && i.export.decision?.length >= 20 : i.export.left === ''; });
+  add('prepare', 'the archive in two places', has('export'), () => i.export.copies === 2 && time(i.export.confirmed_at) >= time(i.export.at));
+  add('prepare', 'the archive restored, its reports are the same', has('archive'), () => i.archive.result === 'PASS' && i.archive.period === i.export.period && i.archive.archive_sha === i.export.sums && later('archive', 'export') && i.archive.reports > 0);
+  add('prepare', 'audit A3 accepted, after the restore', has('audit'), () => i.audit.audit === 'A3' && i.audit.result === 'ACCEPTED' && i.audit.archive_sha === i.archive.archive_sha && later('audit', 'archive') && /^[0-9a-f]{40}$/.test(i.audit.revision ?? '') && !i.audit.conditions?.length);
+  add('prepare', 'off-site backup restored by the owner', has('backup', 72), () => /^OK restored set=\w+ from=offsite tables=[1-9]\d* match=yes$/.test(i.backup.restore ?? '') && i.backup.guard === 'OK ready class=real');
+  add('prepare', 'dates of the new period approved in writing', has('release'), () => { const p = i.release.period; return i.release.test !== true && !/^test/.test(p.name) && i.release.approval.startsWith(`APPROVED PERIOD ${p.name} ${p.warmup_from} ${p.starts_at} ${p.scan_end} ${p.drain_end}`) && time(p.starts_at) > time(i.export.at); });
+  add('switch', 'the environment is prepared', has('prepared', 24), () => i.prepared.result === 'PASS' && i.prepared.checks.length > 20 && i.prepared.checks.every((x) => x.result === 'PASS') && same('prepared'));
+  add('switch', 'images and configuration are the approved ones', has('prepared', 24), () => ['postgres', 'api', 'dashboard', 'backup'].every((k) => /@sha256:[0-9a-f]{64}$/.test(i.release.images[k] ?? '') && i.prepared.images[k] === i.release.images[k]) && i.prepared.git_sha === i.release.git_sha && i.prepared.config_hash === i.release.config_hash && /^[0-9a-f]{32}$/.test(i.release.config_hash));
+  add('switch', '72 hours of resources', has('resources', 14 * 24), () => i.resources.result === 'PASS' && i.resources.hours >= 72 && i.resources.checks.every((x) => x.result === 'PASS'));
+  add('switch', 'recovery of the application within two hours', has('recovery'), () => i.recovery.result === 'PASS' && i.recovery.application_seconds > 0 && i.recovery.application_seconds <= 7200 && i.recovery.from === 'offsite');
+  add('switch', 'the Dashboard approved by the owner', has('visual'), () => i.visual.result === 'APPROVED');
+  add('start', 'the workflows: approved versions, the new Scanner off, never two', has('workflows', 1), () => { const a = i.workflows.active; return ['old scanner', 'old monitor', 'scanner', 'monitor', 'skipped'].every((k) => typeof a[k] === 'boolean') && !a.scanner && same('workflows') && ['PLANNED', 'WARMUP'].includes(i.workflows.status) && ['scanner', 'monitor', 'skipped'].every((k) => i.workflows.versions[k] && i.workflows.versions[k] === i.release.workflows?.[k]); });
+  add('start', 'the new Dashboard answers', has('workflows', 1), () => i.workflows.dashboard === 'OK');
+  add('start', 'the start is still ahead', has('release'), () => time(i.release.period.starts_at) > now);
+  add('finish', 'the first 24 hours', has('day'), () => i.day.result === 'PASS' && time(i.day.from) >= time(i.release.period.starts_at));
+  add('finish', '14 days', has('observation', 48), () => i.observation.result === 'PASS' && i.observation.days >= 14 && i.observation.checks.every((x) => x.result === 'PASS'));
+  const names = Object.keys(input).filter((k) => !['export', 'archive', 'audit', 'backup', 'release', 'prepared', 'resources', 'recovery', 'visual', 'workflows', 'day', 'observation'].includes(k)); if (names.length) list.push({ stage: 'prepare', name: 'only known inputs', result: 'NO-GO', why: names.join() });
+  const no = list.filter((x) => x.result !== 'GO'); return { kind: 'gate', stage, decision: no.length ? 'NO-GO' : 'GO', at: new Date(now).toISOString(), synthetic: false, period: input.release?.period?.name ?? null, go: list.length - no.length, all: list.length, conditions: list };
+}
+export function load(dir) { const r = {}; for (const k of ['export', 'archive', 'audit', 'backup', 'release', 'prepared', 'resources', 'recovery', 'visual', 'workflows', 'day', 'observation']) { const f = join(dir, `${k}.json`); if (existsSync(f)) try { r[k] = JSON.parse(readFileSync(f, 'utf8')); } catch { r[k] = null; } } return r; }
+if (process.argv[1]?.endsWith('gate.mjs')) {
+  const [stage, dir, ...rest] = process.argv.slice(2), at = rest.indexOf('--evidence'), file = at < 0 ? join(root, 'docs/vps-migration/evidence/matrix.json') : rest[at + 1]; if (!STAGES.includes(stage) || !dir) { console.error(`usage: gate.mjs ${STAGES.join('|')} <directory> [--evidence <matrix.json>] [--json]`); process.exit(2); }
+  let e; try { e = validate(JSON.parse(readFileSync(file, 'utf8')), { dir: dirname(file) }); } catch { e = undefined; }
+  const r = decide(stage, load(dir), e); process.exitCode = r.decision === 'GO' ? 0 : 1; if (rest.includes('--json')) console.log(JSON.stringify(r)); else { for (const x of r.conditions) console.log(`${x.result.padEnd(6)} ${x.stage.padEnd(8)} ${x.name}${x.why ? `: ${x.why}` : ''}`); console.log(`\n${r.decision} for ${stage}: ${r.go} of ${r.all} conditions`); }
+}

@@ -1,5 +1,5 @@
 // M7-04 and the way back: the order in which the workflows of the old and of the new system are published and stopped.
-//   node ops/cutover.mjs check    <plan.json>                          reads only: who is active, versions, period, Dashboard
+//   node ops/cutover.mjs check    <plan.json> [--json]                 reads only: who is active, versions, period, Dashboard
 //   node ops/cutover.mjs start    <plan.json> [--until <step>] [--execute]
 //   node ops/cutover.mjs rollback <plan.json> [--execute]
 // Without --execute nothing is changed and the next step is printed. The same command is repeated after WAIT or after an interruption:
@@ -107,9 +107,10 @@ export class Cutover {
 if (process.argv[1]?.endsWith('cutover.mjs')) {
   const [mode, file, ...rest] = process.argv.slice(2), at = rest.indexOf('--until');
   try {
-    if (!['check', 'start', 'rollback'].includes(mode) || !file || rest.some((x, i) => !['--execute', '--until'].includes(x) && i !== at + 1)) no('usage: cutover.mjs check|start|rollback <plan.json> [--until <step>] [--execute]');
+    if (!['check', 'start', 'rollback'].includes(mode) || !file || rest.some((x, i) => !['--execute', '--until', '--json'].includes(x) && i !== at + 1)) no('usage: cutover.mjs check|start|rollback <plan.json> [--until <step>] [--execute]');
     const c = new Cutover(JSON.parse(readFileSync(file, 'utf8')), { execute: rest.includes('--execute') && mode !== 'check' });
     if (mode === 'rollback') await c.rollback(); else if (mode === 'start') await c.start(at < 0 ? undefined : rest[at + 1]);
-    else { const s = await c.workflows(); c.say('period', 'IS', c.status()); for (const [k, v] of Object.entries(s)) c.say(k, 'IS', v ? 'active' : 'not active'); await c.dashboard(); c.say('dashboard', 'OK'); }
+    else { const json = rest.includes('--json'); if (json) c.print = () => {}; const workflows = await c.workflows(), period = c.status(); c.say('period', 'IS', period); for (const [k, v] of Object.entries(workflows)) c.say(k, 'IS', v ? 'active' : 'not active'); await c.dashboard(); c.say('dashboard', 'OK');
+      if (json) console.log(JSON.stringify({ kind: 'workflows', at: new Date().toISOString(), synthetic: c.p.environment !== 'operational', period: c.p.period, status: period, dashboard: 'OK', active: workflows, versions: Object.fromEntries(Object.entries(c.p.new).map(([k, x]) => [k, x.versionId])) })); }
   } catch (e) { console.log(`${e instanceof Wait ? 'WAIT' : 'REFUSED'}  ${e instanceof Wait || e instanceof Refused ? e.message : `${e.name}: ${e.cause?.code ?? e.message.split('\n')[0]}`}`); process.exitCode = e instanceof Wait ? 4 : 1; }
 }

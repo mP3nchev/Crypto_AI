@@ -1,0 +1,14 @@
+{
+ "environment": "isolated",
+ "period": "test_period",
+ "journal": "/opt/crypto-ai/<instance>/cutover.jsonl",
+ "gate": "/opt/crypto-ai/<instance>/gate.json",
+ "approval": "/opt/crypto-ai/<instance>/approval.txt",
+ "n8n": {"url": "http://<n8n>", "key_file": "<file with a key that may read and publish workflows and read executions>"},
+ "api": {"workflow_url": "http://<INTERNAL_BIND>", "token_file": "<file with the internal token>"},
+ "public": {"origin": "https://<PUBLIC_HOST>"},
+ "run": {"psql": ["<…>", "psql"], "period": ["<…>", "db/period.sh"], "dump": ["<…>", "ops/keep.sh", "<private directory>"], "routing": ["ops/routing.sh"]},
+ "old": {"scanner": {"id": "", "versionId": ""}, "monitor": {"id": "", "versionId": ""}},
+ "new": {"scanner": {"id": "", "versionId": ""}, "monitor": {"id": "", "versionId": ""}, "skipped": {"id": "", "versionId": ""}},
+ "images": {}
+}

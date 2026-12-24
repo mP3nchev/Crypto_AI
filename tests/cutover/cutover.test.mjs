@@ -16,16 +16,16 @@ const status = async () => (await s.sql('crypto_app', 'select status from crypto
 const run = (mode, ...more) => new Promise((ok) => { writeFileSync(file('plan.json'), JSON.stringify(plan)); const c = spawn('node', ['ops/cutover.mjs', mode, file('plan.json'), ...more], { cwd: root, env: { ...process.env, NODE_EXTRA_CA_CERTS: file('front.pem'), NO_PROXY: '*', no_proxy: '*', HTTPS_PROXY: '', HTTP_PROXY: '' } }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (code) => ok({ code, out })); });
 const does = async (code, text, mode, ...more) => { const r = await run(mode, ...more); assert.equal(r.code, code, r.out); assert.match(r.out, text); return r.out; };
 const on = async () => Object.fromEntries(await Promise.all(Object.keys(s.ids).map(async (k) => [k, (await s.rest('GET', `/workflows/${s.ids[k].id}`)).active]))), active = async () => Object.entries(await on()).filter(([, a]) => a).map(([k]) => k).sort().join();
-// n8n sleeps in real time until the next slot it knows; publishing any workflow (nudge, stopped at once) makes it look at the moved clock again.
+// The clock of n8n only goes forward: its scheduler plans the next look by the clock and after a step back it would sleep that long.
 // The published workflows live through a moment: the clock goes to three seconds before it, and the executions that begin there have to end.
-const through = async (at, kinds) => { const seen = {}; for (const k of kinds) seen[k] = new Set((await s.executions(k)).map((x) => x.id)); await s.clock(at + 8000, at - 90_000); await s.on('nudge'); await s.off('nudge'); await s.clock(at + 8000, at - 3000);
+const through = async (at, kinds) => { const seen = {}; for (const k of kinds) seen[k] = new Set((await s.executions(k)).map((x) => x.id)); await s.clock(at + 8000, at - 3000);
   for (const k of kinds) { let fresh; for (let i = 0; i < 400; i++) { fresh = (await s.executions(k)).filter((x) => !seen[k].has(x.id)); if (fresh.length && fresh.every((x) => x.stoppedAt && !['running', 'waiting', 'new'].includes(x.status))) break; await sleep(200); } assert.equal(fresh.length, 1, `${k} at ${iso(at)}: ${fresh.length} executions`); assert.equal(fresh[0].status, 'success', `${k} at ${iso(at)}`); s.seen[k].add(fresh[0].id); } };
 const at = (h, m) => START + h * H + m * M, calm = (h) => s.clock(at(h, 20));
 
 before(async () => {
   began = Date.now(); s = await up([['tests/cutover/setup.sh'], ['crypto_twin1']][0], ['crypto_twin1']); mark('server');
   const k = await s.rest('POST', '/api-keys', { label: 'cutover', expiresAt: null, scopes: ['workflow:read', 'workflow:list', 'workflow:activate', 'workflow:deactivate', 'execution:read', 'execution:list'] }); writeFileSync(file('n8n.key'), k.rawApiKey); writeFileSync(file('api.token'), token);
-  for (const x of ['scanner', 'monitor']) await s.add(x, true); for (const x of ['scanner', 'monitor', 'skipped']) await s.add(x, false, x, (w) => w.name); await s.add('skipped', false, 'nudge');
+  for (const x of ['scanner', 'monitor']) await s.add(x, true); for (const x of ['scanner', 'monitor', 'skipped']) await s.add(x, false, x, (w) => w.name);
   // In front of n8n: loses answers when told to. In front of the Dashboard: HTTPS, and an address that belongs to the old or to the new one.
   proxy = http.createServer((req, res) => { const parts = []; req.on('data', (d) => parts.push(d)).on('end', async () => { const hit = fault && new RegExp(fault.match).test(`${req.method} ${req.url}`) && fault.times-- > 0 ? fault : null; if (hit?.before) return req.socket.destroy(); const r = await fetch(s.n8n + req.url, { method: req.method, headers: { 'X-N8N-API-KEY': req.headers['x-n8n-api-key'], 'content-type': 'application/json' }, body: parts.length ? Buffer.concat(parts) : undefined }), t = await r.text(); if (hit) return req.socket.destroy(); res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(t); }); }); await new Promise((ok) => proxy.listen(0, '127.0.0.1', ok));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', file('front.key'), '-out', file('front.pem'), '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], { stdio: 'pipe' }); writeFileSync(file('route'), 'old');
@@ -54,7 +54,7 @@ test('refusals before anything is changed: another server, no Dashboard, a chang
   assert.equal(await active(), 'old monitor,old scanner'); assert.equal(await status(), 'PLANNED'); assert.deepEqual(await live(), { scans: 0, monitors: 0, skips: 0 }); });
 
 test('without --execute nothing changes; near a slot nothing is published', async () => {
-  await does(4, /WOULD +old_off/, 'start'); assert.equal(await active(), 'old monitor,old scanner'); await s.clock(at(-2, 3)); await does(4, /minute 3: nothing is published/, 'start', '--execute'); assert.equal(await active(), 'old monitor,old scanner'); await s.clock(at(-2, 20)); });
+  await does(4, /WOULD +old_off/, 'start'); assert.equal(await active(), 'old monitor,old scanner'); await s.clock(at(-2, 3), at(-2, 20)); await does(4, /minute 3: nothing is published/, 'start', '--execute'); assert.equal(await active(), 'old monitor,old scanner'); await s.clock(at(-2, 20)); });
 
 test('an answer of n8n is lost after the old Scanner stopped, and the tool ends between two steps: repeating goes on, never two Scanners', async () => {
   fault = { match: `POST /api/v1/workflows/${plan.old.scanner.id}/unpublish`, times: 1 }; await does(0, /OK +old_off/, 'start', '--execute', '--until', 'old_off'); fault = null; assert.equal(await active(), '');
@@ -81,6 +81,10 @@ test('interrupted after the activation, and the old Scanner is started by hand: 
 
 test('the first scan of the period: one execution, three TAAPI requests, one row for the slot', async () => {
   await through(at(-0, 2) - 0, ['scanner']); assert.equal(await taapi(), 3); await through(at(0, 5), ['monitor']); await through(at(0, 10), ['skipped']); await calm(0); assert.deepEqual(await live(), { scans: 1, monitors: 2, skips: 2 }); assert.equal((await s.sql('crypto_twin1', 'select count(*)::int n from crypto_b4.scan_cycles'))[0].n, 0); mark('first scan'); });
+
+test('the first scan as ops/day.sql and ops/watch.mjs see it: this slot is clean, the money agrees, and a day that is not over is not proven', async () => {
+  const f = file('day.json'), get = () => writeFileSync(f, db('psql', '-XqAt', '-d', DB, '-v', `from=${iso(START)}`, '-v', `to=${iso(START + 24 * H)}`, '-v', 'synthetic=true', '-f', 'ops/day.sql')); get(); const d = JSON.parse(readFileSync(f)); assert.deepEqual([d.plan, d.scan[0].rows.length, d.scan[0].rows[0].taapi, d.monitor[0].rows.length, d.skipped[0].rows.length, d.other_scans], [{ scan: 8, monitor: 24 }, 1, 3, 1, 1, 0], JSON.stringify(d.scan[0]));
+  const { day } = await import('../../ops/watch.mjs'), r = day(d), by = (n) => r.checks.find((c) => c.name === n); assert.equal(by('account, positions and report agree').result, 'PASS', JSON.stringify(d.ledger)); assert.match(by('scan: missing').actual, /^18:02/); assert.equal(by('scan: finished without errors').result, 'PASS', JSON.stringify(d.scan[0])); assert.equal(by('a full day that has ended').result, 'NOT PROVEN'); });
 
 test('the way back: a workflow that cannot be stopped, a broken routing; then the new ones are off, the database and the dump are kept, nothing old is started', async () => {
   const was = db('psql', '-XqAt', '-d', DB, '-f', 'db/tests/state.sql'); await does(0, /WOULD +rollback/, 'rollback'); assert.equal(await active(), 'monitor,scanner,skipped');
