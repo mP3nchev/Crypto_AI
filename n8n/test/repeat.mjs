@@ -12,7 +12,7 @@ function promised(c, calls) {
   const closed = () => { const end = calls.find((x) => op(x) === 'confirm' && JSON.parse(x.body).p.scan_cycle_id === cycle); if (!end) throw Error(`NOT PROVEN: the scan ${cycle} has no end`); return JSON.parse(end.answer); };
   switch (name) {
     case 'start': { const report = closed(); return (a) => a.closed === true && a.skip !== true && a.report?.scan_cycle_id === cycle && Object.entries(a.report).every(([k, v]) => text(report[k]) === text(v)); } // the closed report, no new scan
-    case 'select': case 'batch': case 'done': case 'stage': case 'confirm': { const report = closed(); return (a) => a.scan_cycle_id === cycle && !!a.finished_at && text(a) === text(report); }
+    case 'select': case 'batch': case 'done': case 'stage': case 'confirm': { const report = closed(); if (name !== 'confirm') delete report.paper_positions; return (a) => a.scan_cycle_id === cycle && !!a.finished_at && text(a) === text(report); } // the closed cycle; only confirm adds the number of positions
     case 'paper_get_monitor_targets': return (a) => text(a) === text({ job: was.job, skip: true, status: 'DUPLICATE_SLOT' });
     case 'paper_ingest_candles': { const { gap, ...receipt } = was; return (a) => text(a) === text(receipt); } // the receipt; "gap" belongs to the first call only
     case 'skip/begin': return (a) => a.status === 'DUPLICATE_SLOT' && a.job === was.job && ['OK', 'EMPTY', 'PARTIAL'].includes(a.job_status);
