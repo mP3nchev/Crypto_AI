@@ -10,11 +10,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { validate } from './evidence.mjs';
-import { PREPARED } from './prepare.mjs';
+import { PREPARED, slots } from './prepare.mjs';
 import { approvalLine, DATES, differs, fingerprint, FLOWS, identity, incomplete, KEYS, SERVICES } from './release.mjs';
 import { fault, time } from './report.mjs';
-import { dayRules, observationRules, resourceRules } from './watch.mjs';
+import { dayConflict, dayRules, observationConflict, observationRules, resourceRules, resourcesConflict } from './watch.mjs';
 const H = 3_600_000, root = new URL('..', import.meta.url).pathname, OLD = ['old scanner', 'old monitor'], INPUTS = ['export', 'archive', 'audit', 'backup', 'release', 'prepared', 'resources', 'recovery', 'visual', 'workflows', 'history', 'day', 'observation']; export const STAGES = ['prepare', 'switch', 'start', 'finish'], VALID = 24;
+const ACTIONS = ['create', 'switch', 'restore', 'warmup', 'activate', 'cancel', 'drain', 'close', 'archive', 'abort'];
 const hash = (x) => /^[0-9a-f]{64}$/.test(x ?? ''), sha = (x) => createHash('sha256').update(x).digest('hex');
 export function decide(stage, input, evidence, now = Date.now(), { clock = false } = {}) {
   // `before`: true only before the action, so finish does not ask for it again.
@@ -25,6 +26,13 @@ export function decide(stage, input, evidence, now = Date.now(), { clock = false
   // A report proves something only with all of its checks and good values, for a stretch of time that has ended before it was written.
   const report = (x, rules, hours) => { const f = fault(x, rules); if (f) return f; const a = time(x.from), b = time(x.to); return !(a < b) || b > time(x.at) + 60_000 ? 'its times are not valid' : b - a < hours * H ? `it covers ${((b - a) / H).toFixed(1)} of ${hours} h` : ''; };
   const stack = (x) => x.project !== i.release.project ? 'of another stack' : SERVICES.some((k) => !x.images?.[k] || x.images[k] !== i.release.images[k]) ? 'measured with other images' : '';
+
+  // F67R-05: the line of ops/recover.sh names what the register inside the set asked for and what is on the server afterwards. The register and the archive
+  // of TECH3 are always asked for, the new period in a set that is younger than its preparation.
+  const recovered = (x) => { const m = /^OK recovered set=(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z databases=(\d+) archive=[0-9a-f]{64} required=([a-z0-9_,]+) restored=([a-z0-9_,]+)$/.exec(x.recovered ?? ''); if (!m) return 'the line of recover.sh with the required and the restored databases is missing';
+    const set = time(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`), need = m[8].split(','), have = m[9].split(','), always = ['crypto_app', `crypto_${i.export.period}`, ...(set > time(i.prepared?.at) ? [`crypto_${i.release.period.name}`] : [])];
+    if (!(set <= time(x.at))) return 'the set is younger than the recovery'; if (new Set(need).size !== need.length || new Set(have).size !== have.length || have.length !== Number(m[7])) return 'its databases do not agree with their number';
+    const unknown = always.filter((k) => !need.includes(k)), lost = need.filter((k) => !have.includes(k)); return unknown.length ? `the register of the set does not name ${unknown.join()}` : lost.length ? `not restored: ${lost.join()}` : ''; };
 
   add('prepare', 'evidence', 'evidence T1 to T10', () => evidence?.result === 'PASS' ? '' : evidence ? [`${evidence.bad.length} contradictions or failures, ${evidence.open.length} not proven`, ...evidence.bad, ...evidence.open].join('; ') : 'no matrix');
   add('prepare', 'export', 'final export of TECH3', has('export'), () => i.export.period === 'tech3_2026_12' && time(i.export.at) >= Date.parse('2027-01-20T16:15:00Z') && hash(i.export.sums) && i.export.facts.main_drained === true && i.export.facts.skipped_drained === true);
@@ -37,10 +45,10 @@ export function decide(stage, input, evidence, now = Date.now(), { clock = false
   add('prepare', 'approval', 'dates of the new period and this exact release approved in writing', has('release'), () => { const p = i.release.period; if (i.release.test === true || /^test/.test(p.name)) return 'a test period'; if (!DATES.every((k, n) => time(p[k]) > (n ? time(p[DATES[n - 1]]) : time(i.export.at)))) return false; return i.release.approval === approvalLine(i.release) || 'the approval is for other dates or another release'; });
   add('prepare', 'backup', 'off-site backup restored by the owner', has('backup', 72), () => /^OK restored set=\w+ from=offsite tables=[1-9]\d* match=yes$/.test(i.backup.restore ?? '') && i.backup.guard === 'OK ready class=real', before);
 
-  add('switch', 'prepared', 'the environment is prepared', has('prepared', 24), () => i.prepared.period !== i.release.period.name ? 'of another period' : fault(i.prepared, PREPARED) || true, before);
+  add('switch', 'prepared', 'the environment is prepared', has('prepared', 24), () => i.prepared.period !== i.release.period.name ? 'of another period' : fault(i.prepared, PREPARED) || (() => { const p = i.release.period, n = slots(time(p.starts_at), time(p.scan_end)), v = i.prepared.checks.find((c) => c.id === 'slots').value; return v[0] === n.scan && v[1] === n.monitor || 'its slots do not fit the dates of the release'; })(), before);
   add('switch', 'measured', 'the prepared revision, configuration and images are the approved ones', has('prepared', 24), () => { const m = i.prepared.measured, want = KEYS.filter((k) => !k.startsWith('workflow_')), bad = want.filter((k) => !m?.[k] || m[k] !== mine()[k]); return bad.length ? `another ${bad.join()}` : true; }, before);
-  add('switch', 'resources', '72 hours of resources', has('resources', 14 * 24), () => report(i.resources, resourceRules(72), 72) || stack(i.resources) || (now - time(i.resources.to) > 14 * 24 * H ? 'measured too long ago' : true), before);
-  add('switch', 'recovery', 'recovery of the application within two hours, with every database', has('recovery'), () => i.recovery.result === 'PASS' && i.recovery.application_seconds > 0 && i.recovery.application_seconds <= 7200 && i.recovery.from === 'offsite' && Number(/^OK recovered set=\d{8}T\d{6}Z databases=(\d+)$/.exec(i.recovery.recovered ?? '')?.[1]) >= 2);
+  add('switch', 'resources', '72 hours of resources', has('resources', 14 * 24), () => report(i.resources, resourceRules(72), 72) || stack(i.resources) || resourcesConflict(i.resources) || (now - time(i.resources.to) > 14 * 24 * H ? 'measured too long ago' : true), before);
+  add('switch', 'recovery', 'recovery of the application within two hours, with every database', has('recovery'), () => i.recovery.result === 'PASS' && i.recovery.application_seconds > 0 && i.recovery.application_seconds <= 7200 && i.recovery.from === 'offsite' ? recovered(i.recovery) || true : false);
   add('switch', 'visual', 'the Dashboard approved by the owner', has('visual'), () => i.visual.result === 'APPROVED');
 
   const flows = () => i.workflows.period !== i.release.period.name ? 'of another period' : FLOWS.some((k) => !i.workflows.versions?.[k] || i.workflows.versions[k] !== i.release.workflows[k]) ? 'another version' : [...OLD, ...FLOWS].some((k) => typeof i.workflows.active?.[k] !== 'boolean') ? 'the state of a workflow is not known' : '';
@@ -54,22 +62,29 @@ export function decide(stage, input, evidence, now = Date.now(), { clock = false
   const first = (l) => l.sort((a, b) => time(a.at) - time(b.at))[0], last = (l) => l.sort((a, b) => time(a.at) - time(b.at)).at(-1), past = () => has('history', 1)() || (i.history.period !== i.release.period.name ? 'history.json is of another period' : '');
   add('finish', 'then.prepare', 'the period was created under a valid decision', past, () => then(first(done('create')), 'prepare') || true); add('finish', 'then.switch', 'the address was switched under a valid decision', past, () => then(last(done('switch')), 'switch') || true);
   add('finish', 'then.start', 'warmup and activation under a valid decision', past, () => then(last(done('warmup')), 'start') || then(last(done('activate')), 'start') || true);
-  add('finish', 'then.order', 'in the order of the plan, and nothing was undone', past, () => { const t = [first(done('create')), last(done('switch')), last(done('warmup')), last(done('activate'))].map((a) => time(a.at)); return t.every((x, n) => x > 0 && (!n || x >= t[n - 1])) && t[3] < time(i.release.period.starts_at) + 120_000 && !done('restore', 'cancel', 'abort').some((a) => !(time(a.at) < t[a.action === 'restore' ? 1 : 2])); });
+  // F67R-02: also at the times that the owner approved. The register has the same limits; a history outside of them is not its history.
+  add('finish', 'then.order', 'in the order and at the times of the plan, and nothing was undone', past, () => {
+    const p = i.release.period, at = (a) => time(a?.at), t = [first(done('create')), last(done('switch')), last(done('warmup')), last(done('activate'))].map(at), drained = done('drain'), odd = i.history.actions.find((a) => !ACTIONS.includes(a.action) || !(at(a) <= time(i.history.at) + 60_000)); if (odd) return `${odd.action}: unknown, or later than the history itself`;
+    if (!t.every((x, n) => x > 0 && (!n || x >= t[n - 1])) || done('create').length !== 1 || done('activate').length !== 1) return 'not in the order of the plan'; if (done('restore', 'cancel', 'abort').some((a) => !(at(a) < t[a.action === 'restore' ? 1 : 2]))) return 'something was undone';
+    for (const a of done('warmup', 'activate')) { if (!(at(a) >= time(p.warmup_from))) return `${a.action} before the approved warmup`; if (!(at(a) < time(p.starts_at) + (a.action === 'activate' ? 120_000 : 0))) return `${a.action} after the approved start`; }
+    if (done('drain', 'close', 'archive').some((a) => !(at(a) >= time(p.scan_end)))) return 'ended before the approved last scan'; return (drained.length > 0) === (i.workflows.status !== 'ACTIVE') || 'the history and the status of the period differ'; });
   add('finish', 'now', 'three workflows of the approved versions, the old ones off, the period runs', has('workflows', 1), () => flows() || (OLD.every((k) => !i.workflows.active[k]) && (i.workflows.status === 'ACTIVE' ? FLOWS.every((k) => i.workflows.active[k]) : ['DRAINING', 'CLOSED', 'ARCHIVED'].includes(i.workflows.status))));
   const ours = (x) => x.period !== i.release.period.name ? 'of another period' : [['scan', 'scanner'], ['monitor', 'monitor'], ['skipped', 'skipped']].some(([a, b]) => !x.workflows?.[a] || x.workflows[a] !== i.workflows.ids?.[b]) ? 'of other workflows' : '';
-  add('finish', 'day', 'the first 24 hours', has('day'), () => report(i.day, dayRules, 24) || ours(i.day) || (time(i.day.from) === time(i.release.period.starts_at) || 'not the first day'));
-  add('finish', 'observation', '14 days', has('observation', 48), () => { const o = i.observation, n = (time(o.to) - time(o.from)) / (24 * H); if (!Number.isInteger(n) || n < 14 || n !== o.days) return `${n} days`; const f = report(o, observationRules(o.from, n), 14 * 24) || ours(o) || stack(o); if (f) return f; if (time(o.from) < time(i.release.period.starts_at)) return 'it begins before the period'; if (now - time(o.to) > 48 * H) return 'it ended too long ago';
-    if (o.daily?.length !== n) return 'the reports of the days are missing'; for (const [k, d] of o.daily.entries()) { const w = fault(d, dayRules) || ours(d) || (time(d.from) === time(o.from) + k * 24 * H && d.synthetic === false ? '' : 'another day'); if (w) return `day ${k + 1}: ${w}`; } return true; });
+  add('finish', 'day', 'the first 24 hours', has('day'), () => report(i.day, dayRules(i.day.from), 24) || ours(i.day) || dayConflict(i.day, time(i.day.at)) || (time(i.day.from) === time(i.release.period.starts_at) || 'not the first day'));
+  add('finish', 'observation', '14 days', has('observation', 48), () => { const o = i.observation, n = (time(o.to) - time(o.from)) / (24 * H); if (!Number.isInteger(n) || n < 14 || n !== o.days) return `${n} days`; const f = report(o, observationRules(o.from, n), 14 * 24) || ours(o) || stack(o) || observationConflict(o); if (f) return f; if (time(o.from) < time(i.release.period.starts_at)) return 'it begins before the period'; if (now - time(o.to) > 48 * H) return 'it ended too long ago';
+    if (o.daily?.length !== n) return 'the reports of the days are missing'; for (const [k, d] of o.daily.entries()) { const w = fault(d, dayRules(d.from)) || dayConflict(d, time(o.at)) || ours(d) || (time(d.from) === time(o.from) + k * 24 * H && d.synthetic === false ? '' : 'another day'); if (w) return `day ${k + 1}: ${w}`; } return true; });
   const names = Object.keys(input).filter((k) => !INPUTS.includes(k) && k !== 'decisions'); if (names.length) list.push({ id: 'unknown', stage: 'prepare', name: 'only known inputs', result: 'NO-GO', why: names.join() });
   const no = list.filter((x) => x.result !== 'GO'); let release = null, release_sha = null; try { release = mine(); release_sha = key(); } catch { /* a condition says so */ }
   return { kind: 'gate', stage, decision: no.length ? 'NO-GO' : 'GO', at: new Date(now).toISOString(), expires_at: new Date(now + VALID * H).toISOString(), synthetic: clock, environment: release?.environment ?? null, period: release?.period ?? null, release, release_sha, go: list.length - no.length, all: list.length, conditions: list };
 }
-// The conditions of a stage, by id. A decision with fewer or other ones is not a decision of this program.
-const asked = Object.fromEntries(STAGES.map((s) => [s, decide(s, {}, undefined, 0).conditions.map((c) => c.id).join()]));
+// F67R-04: the conditions of each stage, id and stage, in their order. The database tools (db/period_lib.sh) read the same file, so both ask for the same ones.
+// When this program asks for others than the file, nothing is decided and nothing is permitted.
+const named = (list) => JSON.stringify(list.map((c) => [c?.id, c?.stage])), asked = JSON.parse(readFileSync(join(root, 'db/gate_conditions.json'), 'utf8'));
+for (const s of STAGES) if (JSON.stringify(asked[s]) !== named(decide(s, {}, undefined, 0).conditions)) throw Error(`db/gate_conditions.json differs from ops/gate.mjs: ${s}`);
 // Why this file is not a GO of the stage at the moment `t`.
 export function refused(d, stage, t) {
-  if (d?.kind !== 'gate' || d.stage !== stage) return `no decision for ${stage}`; if (d.decision !== 'GO' || !Array.isArray(d.conditions) || d.conditions.some((c) => c.result !== 'GO')) return 'the decision is not GO'; if (d.conditions.map((c) => c.id).join() !== asked[stage]) return 'the decision does not have the conditions of its stage';
-  try { if (fingerprint(d.release) !== d.release_sha || d.period !== d.release.period || d.environment !== d.release.environment) return 'the decision contradicts itself'; } catch { return 'the decision names no complete release'; }
+  if (d?.kind !== 'gate' || d.stage !== stage) return `no decision for ${stage}`; if (d.decision !== 'GO' || !Array.isArray(d.conditions) || d.conditions.some((c) => c?.result !== 'GO')) return 'the decision is not GO'; if (named(d.conditions) !== JSON.stringify(asked[stage])) return 'the decision does not have the conditions of its stage'; if (d.go !== d.conditions.length || d.all !== d.conditions.length) return 'the decision is not GO';
+  try { if (fingerprint(d.release) !== d.release_sha || d.period !== d.release.period || d.environment !== d.release.environment || !/^[0-9a-f]{32}$/.test(d.release.config_hash)) return 'the decision contradicts itself'; } catch { return 'the decision names no complete release'; }
   const a = time(d.at), b = time(d.expires_at); if (!(b - a > 0 && b - a <= VALID * H)) return 'the decision has no valid times'; return t < a ? 'the decision is from the future' : t > b ? 'the decision has expired' : '';
 }
 export const approval = (stage, d) => `APPROVED ${stage.toUpperCase()} ${d.period} ${d.release_sha}`;
@@ -77,7 +92,7 @@ export const approval = (stage, d) => `APPROVED ${stage.toUpperCase()} ${d.perio
 export function permit(stage, file, approvals, actual = {}, now = Date.now()) {
   let d, raw; try { raw = readFileSync(file, 'utf8'); d = JSON.parse(raw); } catch { return { ok: false, why: `no decision for ${stage}` }; } const no = (why) => ({ ok: false, why });
   const why = refused(d, stage, now); if (why) return no(why); if (d.synthetic !== false) return no('the decision is simulated'); if (d.environment !== 'operational') return no('the decision is for another environment');
-  const bad = differs(d.release, actual); if (bad.length) return no(`the decision is for another ${bad.join()}`); let lines = []; try { lines = readFileSync(approvals, 'utf8').split('\n').map((l) => l.trim()); } catch { /* refused below */ }
+  const bad = differs(d.release, actual); if (bad.length) return no(`the decision is for another ${bad.join()}`); let lines = []; try { lines = readFileSync(approvals, 'utf8').replaceAll('\r', '').split('\n'); } catch { /* refused below */ }
   return lines.includes(approval(stage, d)) ? { ok: true, sha: sha(raw), release: d.release } : no(`the written approval of the owner is missing: ${approval(stage, d)}`);
 }
 // gate-*.json are the decisions of the earlier stages; every one is kept and found by its sha256.

@@ -7,6 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { agreed, answers } from './equal.mjs';
 import { docker, down, names, place, sleep, token, up } from '../../n8n/test/stack.mjs';
 const root = new URL('../..', import.meta.url).pathname, M = 60_000, H = 60 * M, P = 'test_2028_02', DB = `crypto_${P}`, START = Date.parse('2028-02-07T16:00:00Z'), iso = (t) => new Date(t).toISOString(), DATES = [START, START + 14 * 24 * H, START + 18 * 24 * H, START - 3 * H].map(iso);
 let s, plan, proxy, front, fault = null, began, times = {}; const file = (n) => join(place, n), mark = (n) => { times[n] = Date.now(); };
@@ -43,6 +44,13 @@ test('from zero: a new period with a clean balance and the right slots; the old 
   db('db/period.sh', 'create', P, ...DATES); db('db/period.sh', 'create', P, ...DATES); db('bash', 'tests/cutover/clock.sh', P); s.databases = [DB, 'crypto_app', 'crypto_twin1']; mark('period');
   const [p] = await s.sql(DB, "select balance::text,initial_capital::text,(select count(*) from crypto_b5.paper_positions)::int+(select count(*) from crypto_b4.telegram_signals)::int+(select count(*) from crypto_skip.paper_positions)::int n,(select count(*) filter(where kind='scan') from ops.slots)::int scans,(select count(*) filter(where kind='monitor') from ops.slots)::int monitors from crypto_b5.paper_config"); assert.deepEqual(p, { balance: '1000', initial_capital: '1000', n: 0, scans: 112, monitors: 336 });
   await s.clock(at(-2, 20)); for (const k of ['old scanner', 'old monitor']) await s.on(k); assert.equal((await s.inner('GET', 'period')).status, 409); assert.equal(await status(), 'PLANNED'); });
+
+test('F67R-04: every decision gets the same answer from ops/gate.mjs and from the database tools', async () => {
+  const [p] = await s.sql('crypto_app', 'select config_hash from crypto_app.periods where name=$1', [P]), utc = (t) => iso(t).replace('.000Z', 'Z'), [starts_at, scan_end, drain_end, warmup_from] = DATES.map(utc), r = agreed({ config_hash: p.config_hash, period: { name: P, warmup_from, starts_at, scan_end, drain_end } }); await s.sql('crypto_app', 'update crypto_app.periods set git_sha=$1 where name=$2', [r.git_sha, P]);
+  for (const stage of ['prepare', 'start']) { const js = answers(stage, r, file(`equal-${stage}`)); docker('cp', file(`equal-${stage}`), `${names.db}:/tmp/equal-${stage}`);
+    const sql = docker('exec', '-e', `GIT_SHA=${stage === 'prepare' ? r.git_sha : ''}`, '-e', `want_dates=${stage === 'prepare' ? `${warmup_from} ${starts_at} ${scan_end} ${drain_end}` : ''}`, names.db, 'tests/cutover/equal.sh', stage, `/tmp/equal-${stage}`, P).split('\n'); assert.equal(sql.length, js.length);
+    assert.deepEqual(js.flatMap((x, n) => x.js === x.allowed && (sql[n] === '1') === x.allowed ? [] : [`${x.name}: allowed ${x.allowed}, gate.mjs ${x.js}, period_lib.sh ${sql[n] === '1'}`]), []); assert.ok(js.length > 150 && js.filter((x) => x.allowed).length === 2); }
+  await s.sql('crypto_app', 'update crypto_app.periods set git_sha=null where name=$1', [P]); });
 
 test('refusals before anything is changed: another server, no Dashboard, a changed or foreign workflow, a version that nobody approved', async () => {
   const good = structuredClone(plan), bad = async (text, change) => { plan = structuredClone(good); await change(plan); await does(1, text, 'start', '--execute'); plan = good; };

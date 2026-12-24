@@ -36,12 +36,27 @@ export const resourceRules = (hours, limits = LIMITS) => ({ hours: (v) => num(v)
   ...Object.fromEntries(Object.keys(limits.memory).flatMap((k) => [[`${k}.memory`, upTo(limits.memory[k] * MB * limits.memoryShare)], [`${k}.cpu`, upTo(limits.cpu[k] * limits.cpuShare)], [`${k}.oom`, (v) => v === 0], [`${k}.limit`, (v) => v === limits.memory[k] * MB], [`${k}.restarts`, (v) => v.length === 2 && v.every(whole) && v[0] <= v[1]], [`${k}.healthy`, (v) => v === 0], [`${k}.image`, (v) => Array.isArray(v) && v.length === 1 && typeof v[0] === 'string' && v[0] !== '']])),
   connections: upTo(limits.connections), database_bytes: upTo(limits.disk), growth: (v) => num(v) && v <= limits.growth, disk_free: (v) => num(v) && v >= limits.diskFree, memory_free: (v) => num(v) && v >= limits.memoryFree, answers: (v) => v === 0, backup_age: (v) => num(v) && v <= limits.backupHours && v > -0.1, backup_error: none });
 const KINDS = { scan: 8, monitor: 24, skipped: 24 };
-export const dayRules = { window: (v) => v[0] === 24 && v[1] >= 0.25, plan: (v) => v[0] === 8 && v[1] === 24,
-  ...Object.fromEntries(Object.entries(KINDS).flatMap(([k, want]) => [[`${k}.slots`, (v) => v === want], ...['missing', 'twice', 'clean', 'on_time', 'duration', 'executions', 'success'].map((x) => [`${k}.${x}`, none])])),
-  other_scans: (v) => v === 0, taapi: (v) => v.length > 0 && v.every(([all, again]) => whole(all) && whole(again) && again <= 3 && all - again <= 3 && all >= again), gaps: (v) => v === 0, paused: (v) => v === 0, delayed: (v) => v === false, ledger: (v) => v.length === 3 && v.every((x) => decimal(x) !== null && decimal(x) === decimal(v[0])) };
+// F67R-03: the slots of the schedule come from the start of the day, not from the report: the Scanner at minute 02 of the even hours 08 to 22 UTC, the Monitor
+// at 05 and SKIPPED at 10 of every hour. The same plan as in ops.slots and in the triggers of the workflows.
+const MINUTE = { scan: 2, monitor: 5, skipped: 10 };
+export const planned = (k, from) => time(from) % H === 0 ? Array.from({ length: 24 }, (_, i) => time(from) + i * H).filter((t) => k !== 'scan' || (new Date(t).getUTCHours() >= 8 && new Date(t).getUTCHours() % 2 === 0)).map((t) => new Date(t + MINUTE[k] * M).toISOString()) : [];
+export const dayRules = (from) => ({ window: (v) => v[0] === 24 && v[1] >= 0.25, plan: (v) => v[0] === 8 && v[1] === 24,
+  ...Object.fromEntries(Object.entries(KINDS).flatMap(([k, want]) => [[`${k}.slots`, (v) => v.length === want && v.join() === planned(k, from).join()], ...['missing', 'twice', 'clean', 'on_time', 'duration', 'executions', 'success'].map((x) => [`${k}.${x}`, none])])),
+  other_scans: (v) => v === 0, taapi: (v) => v.length === KINDS.scan && v.every(([all, again]) => whole(all) && whole(again) && again <= 3 && all - again <= 3 && all >= again), gaps: (v) => v === 0, paused: (v) => v === 0, delayed: (v) => v === false, ledger: (v) => v.length === 3 && v.every((x) => decimal(x) !== null && decimal(x) === decimal(v[0])) });
 // from: the start of the first day; the days are counted from it, so a hole or a day of another period has another id.
 export const observationRules = (from, days) => ({ days: (v) => v === days, one: (v) => v.length === 1, cover: (v) => v.length === 2 && v.every((x) => num(x) && x <= LIMITS.sampleGap / M), ...Object.fromEntries(Array.from({ length: days }, (_, i) => [`day.${new Date(time(from) + i * 24 * H).toISOString()}`, (v) => v === 'PASS'])),
   ...Object.fromEntries(Object.entries(resourceRules(days * 24)).map(([k, f]) => [`resources.${k}`, f])), restore: (v) => Number.isInteger(v) && v >= 1, api_errors: (v) => v === 0 });
+
+// F67R-01, F67R-02: what a report says at its head has to be what its checks measured. Asked by ops/gate.mjs after `fault`; empty when they agree.
+const value = (x, id) => x.checks.find((c) => c.id === id)?.value, only = (v, want) => Array.isArray(v) && v.length === 1 && v[0] === want && want != null, near = (a, b) => Math.abs(a - b) < 0.001;
+const measuredOn = (x, at = '') => !only(value(x, `${at}source`), x.project) ? 'its samples are of another stack than it says' : Object.keys(LIMITS.memory).some((k) => !only(value(x, `${at}${k}.image`), x.images?.[k])) ? 'its samples are of other images than it says' : '';
+export const resourcesConflict = (x) => measuredOn(x) || (near(value(x, 'hours'), (time(x.to) - time(x.from)) / H) && x.hours === Number(value(x, 'hours').toFixed(1)) ? '' : 'its hours do not fit its times');
+// `written`: when the report was made. The window holds how long after the end of the day the database was read.
+export const dayConflict = (x, written) => time(x.to) - time(x.from) !== 24 * H ? 'not exactly 24 hours' : time(x.to) + value(x, 'window')[1] * H <= written + M ? '' : 'it was read after the report was written';
+export function observationConflict(x) {
+  const span = (time(x.to) - time(x.from)) / H, lag = value(x, 'cover');
+  return measuredOn(x, 'resources.') || (!only(value(x, 'one'), JSON.stringify([x.period, x.workflows])) ? 'its days are of another period or of other workflows than it says' : !near(value(x, 'resources.hours'), span - (lag[0] + lag[1]) / 60) ? 'its hours do not fit its times' : '');
+}
 
 export function resources(list, { hours, limits = LIMITS, planned = [] }) {
   list = [...list].sort((a, b) => time(a.at) - time(b.at)); const t = list.map((x) => time(x.at)), rules = resourceRules(hours, limits), c = []; if (!list.length || t.some((x) => !(x > 0))) return { result: 'NOT PROVEN', checks: [judge(rules, 'hours', `${hours} h observed`, null, { actual: 'no samples' })] };
@@ -75,16 +90,17 @@ function match(k, slots, e, d) {
   return { bad, failed };
 }
 export function day(d, { executions, notes = {} } = {}) {
-  const c = [], add = (...a) => c.push(explained(judge(dayRules, ...a), notes[a[0]])), good = { scan: ['COMPLETE', 'OK', 'NO_SIGNALS'], monitor: ['OK', 'EMPTY'], skipped: ['OK', 'EMPTY'] }, slow = { scan: 10 * M, monitor: 5 * M, skipped: 5 * M };
-  const span = [(time(d.to) - time(d.from)) / H, (time(d.now) - time(d.to)) / H]; c.push({ ...judge(dayRules, 'window', 'a full day that has ended', span, { actual: `${d.from} to ${d.to}` }), ...(!dayRules.window(span) && { result: 'NOT PROVEN' }) }); add('plan', '8 scans and 24 Monitor in the plan', d.plan ? [d.plan.scan, d.plan.monitor] : null, { actual: JSON.stringify(d.plan) });
+  const rules = dayRules(d.from), c = [], add = (...a) => c.push(explained(judge(rules, ...a), notes[a[0]])), good = { scan: ['COMPLETE', 'OK', 'NO_SIGNALS'], monitor: ['OK', 'EMPTY'], skipped: ['OK', 'EMPTY'] }, slow = { scan: 10 * M, monitor: 5 * M, skipped: 5 * M };
+  const span = [(time(d.to) - time(d.from)) / H, (time(d.now) - time(d.to)) / H]; c.push({ ...judge(rules, 'window', 'a full day that has ended', span, { actual: `${d.from} to ${d.to}` }), ...(!rules.window(span) && { result: 'NOT PROVEN' }) }); add('plan', '8 scans and 24 Monitor in the plan', d.plan ? [d.plan.scan, d.plan.monitor] : null, { actual: JSON.stringify(d.plan) });
   for (const k of Object.keys(KINDS)) {
-    const s = d[k] ?? [], list = (id, name, f) => { const v = s.filter(f).map((x) => x.due.slice(11, 16)); add(`${k}.${id}`, `${k}: ${name}`, v, { actual: v.join(' ') || 'none' }); }; add(`${k}.slots`, `${k}: ${KINDS[k]} slots`, new Set(s.map((x) => time(x.due))).size);
+    const s = d[k] ?? [], list = (id, name, f) => { const v = s.filter(f).map((x) => x.due.slice(11, 16)); add(`${k}.${id}`, `${k}: ${name}`, v, { actual: v.join(' ') || 'none' }); }; const due = s.map((x) => time(x.due) > 0 ? new Date(time(x.due)).toISOString() : String(x.due)).sort(), want = planned(k, d.from), odd = [...due.filter((x, i) => !want.includes(x) || due.indexOf(x) !== i), ...want.filter((x) => !due.includes(x)).map((x) => `no ${x}`)];
+    add(`${k}.slots`, `${k}: ${KINDS[k]} slots, at the minutes of the schedule`, due, { actual: `${due.length} slots${odd.length ? `, not as planned: ${odd.slice(0, 5).join(' ')}` : ''}` });
     list('missing', 'missing', (x) => !x.rows.length); list('twice', 'twice', (x) => x.rows.length > 1); list('clean', 'finished without errors', (x) => x.rows.length && !x.rows.every((r) => good[k].includes(r.status) && !(r.errors > 0) && r.end)); list('on_time', 'started on time', (x) => x.rows.some((r) => !(time(r.start) - time(x.due) <= 1 * M && time(r.start) >= time(x.due) - 5000))); list('duration', 'not slow', (x) => x.rows.some((r) => r.end && time(r.end) - time(r.start) > slow[k]));
     const e = match(k, s, executions, d); add(`${k}.executions`, `${k}: one execution in n8n for each slot, no other`, e?.bad ?? null, { actual: e ? e.bad.slice(0, 5).join('; ') || `${executions[k].length} executions` : 'not given' }); add(`${k}.success`, `${k}: the executions ended as success`, e?.failed ?? null, { actual: e ? e.failed.join(' ') || 'all' : 'not given' });
   }
   add('other_scans', 'no scan outside the plan', d.other_scans); const calls = (d.scan ?? []).flatMap((x) => x.rows).map((r) => [r.taapi, r.retries ?? 0]), sum = (i) => calls.reduce((a, x) => a + (x[i] ?? 0), 0);
   add('taapi', 'TAAPI: three requests for a scan, and separately the retries', calls.length ? calls : null, { actual: `${sum(0)} requests, of them ${sum(1)} retries` }); add('gaps', 'no DATA_GAP', d.gaps); add('paused', 'no pause', d.paused); add('delayed', 'delayed=false', d.delayed);
-  const l = d.ledger ?? {}, money = [l.account, l.positions, l.report]; c.push({ ...judge(dayRules, 'ledger', 'account, positions and report agree', money, { actual: money.every((x) => decimal(x) !== null) ? dayRules.ledger(money) ? 'the same amount' : 'different amounts' : 'an amount is missing or is not exact text' }) });
+  const l = d.ledger ?? {}, money = [l.account, l.positions, l.report]; c.push({ ...judge(rules, 'ledger', 'account, positions and report agree', money, { actual: money.every((x) => decimal(x) !== null) ? rules.ledger(money) ? 'the same amount' : 'different amounts' : 'an amount is missing or is not exact text' }) });
   return { result: summary(c), checks: c, from: d.from, to: d.to, period: d.period, workflows: executions?.workflows ?? null, synthetic: d.synthetic !== false };
 }
 export function period(dir, days) {

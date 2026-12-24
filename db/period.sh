@@ -27,7 +27,6 @@ p() { sq -d "crypto_$name" -v name="$name" "$@"; }
 status() { a <<<"select status from crypto_app.periods where name=:'name'"; }
 at() { [[ "$(status)" == "$1" ]] || die "STATUS_IS_$(status)_NOT_$1"; }
 move() { a -v f="$1" -v t="$2" -v n="${3:-}" <<<"set role crypto_owner; select crypto_app.move(:'name',:'f',:'t',nullif(:'n',''))"; }
-hash_sql="select md5((to_jsonb(c)-'balance'-'cursor_ms'-'paused'-'since_at'-'enabled')::text) from crypto_b5.paper_config c where run_id='b4'"
 # One reading of everything that decides about a period. "traded" counts what only the Scanner can cause.
 facts() { p <<'S'
 select jsonb_build_object(
@@ -125,12 +124,12 @@ check) verify; [[ "$(p <<<"$hash_sql")" == "$(a <<<"select config_hash from cryp
 warmup)
   [[ "$(status)" == WARMUP ]] || { at PLANNED; "$0" check "$name" >/dev/null; }
   settled; [[ "$(status)" == WARMUP ]] || fence grant
-  moved PLANNED WARMUP "$note" ;;
+  approved_config "$name"; moved PLANNED WARMUP "$note" ;;
 activate)
   [[ "$(status)" == ACTIVE ]] || { at WARMUP; "$0" check "$name" >/dev/null; f=$(facts)
     [[ "$(is "$f" "(j->>'last_monitor') in ('OK:0','EMPTY:0') and (j->>'delayed')::boolean is false")" == t ]] || { echo "$f" >&2; die MONITOR_NOT_PROVEN; }; }
   settled; fence grant # a cancel that was killed may have left the API closed
-  moved WARMUP ACTIVE "$note" ;;
+  approved_config "$name"; moved WARMUP ACTIVE "$note" ;;
 cancel) # the Scanner may have been published by mistake: only an untouched period goes back
   [[ "$(status)" == PLANNED ]] || { at WARMUP; settled; fence revoke; quiet; f=$(facts); [[ "$(is "$f" "$clean")" == t ]] || { echo "$f" >&2; die PERIOD_NOT_EMPTY; }; }
   settled; moved WARMUP PLANNED ;;

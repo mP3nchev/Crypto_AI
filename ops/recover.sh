@@ -42,7 +42,8 @@ for d in $(grep -vx "$app" <<<"$list" || true) "$app"; do
   if [[ "$d" != "$app" && "$(sq -d "$d" -c "select to_regprocedure('api.control(jsonb)') is not null")" == t ]]; then sq -d "$d" -c 'set role crypto_owner' -c 'revoke execute on function api.control(jsonb),api.skip_begin(timestamptz),api.skip_finish(jsonb) from crypto_api'; fi
   if [[ "$d" == "$app" ]]; then
     [[ "$(sort <<<"$known")" == "$(sq -d "$app" -F ' ' -c "select name,database,status from crypto_app.periods where status<>'DISCARDED' and prepared_at is not null" | sort)" ]] || die REGISTER_DIFFERS_FROM_SET
-    while read -r x; do sq -d postgres -c "revoke connect on database \"$x\" from crypto_api" -c "alter database \"$x\" set default_transaction_read_only=on"; done < <(sq -d "$app" -c "select database from crypto_app.periods where status='ARCHIVED'"); fi
+    archived=$(sq -d "$app" -c "select database from crypto_app.periods where status='ARCHIVED'") || die REGISTER_NOT_READ
+    while read -r x; do [[ -z "$x" ]] || sq -d postgres -c "revoke connect on database \"$x\" from crypto_api" -c "alter database \"$x\" set default_transaction_read_only=on"; done <<<"$archived"; fi
   mark "$d" finished; echo "OK restored $d"
 done
 # Every registered period once more, as it is on this server now: the dates of the register, and the rights that belong to its status.
@@ -56,4 +57,8 @@ while read -r x d _; do [[ -n "$x" ]] || continue
   what='nothing to do'; [[ ! "$now" =~ ^(PLANNED|WARMUP|ACTIVE|DRAINING)$ ]] || what="closed for writing; to go on: db/period.sh resume $x --decision \"text\""; [[ "$note" != resumed* ]] || what='already resumed by the owner'
   echo "PERIOD $x $now $what"
 done <<<"$known"
-echo "OK recovered set=$set_name databases=$(wc -l <<<"$list")"
+# F67R-05: what the register of the set asked for, and what really is on this server from it. The whole line belongs to recovery.json; ops/gate.mjs compares.
+names() { grep . | LC_ALL=C sort | paste -sd,; }
+restored=$(sq -d postgres -c "select datname from pg_database where shobj_description(oid,'pg_database') in ('finished recover.sh set=$sha','resumed recover.sh set=$sha')" | names) || die SERVER_NOT_READ
+[[ "$restored" == "$(names <<<"$list")" ]] || die DATABASES_DIFFER_FROM_SET
+echo "OK recovered set=$set_name databases=$(tr , '\n' <<<"$restored" | wc -l) archive=$sha required=$({ echo "$app"; cut -s -d' ' -f2 <<<"$known"; } | names) restored=$restored"

@@ -42,8 +42,9 @@ age-keygen -o "$tmp/other" 2>/dev/null; expect REGISTER_NOT_READABLE 'another ke
 echo '== Interrupted and repeated'
 fails() { AT=$1 bash -c 'pg_restore() { [[ "${PGDATABASE:-}" != "$AT" || "$*" == *periods* ]] || return 1; command pg_restore "$@"; }; export -f pg_restore; "$@"' _ "${R[@]}" --execute; }
 expect RESTORE_crypto_second 'stopped at the third database' fails crypto_second; eq 'no register: the API knows no period' "$(ours)" 'crypto_first crypto_fourth crypto_second'; expect TARGET_UNKNOWN 'and no period can be resumed' $P resume fourth --decision 'Too early in this test.'
-expect RESTORE_crypto_app 'stopped at the register' fails crypto_app; expect RECOVERY_NOT_FINISHED 'an unfinished register allows nothing' $P resume third --decision 'Too early in this test.'
-"${R[@]}" --execute > "$tmp/out"; eq 'the same command goes on: what is whole is kept' "$(grep -c '^OK already' "$tmp/out") $(grep -c '^OK restored' "$tmp/out") $(tail -1 "$tmp/out")" "4 1 OK recovered set=$(basename "$set") databases=5"
+expect RESTORE_crypto_app 'stopped at the register' fails crypto_app; unread() { bash -c 'psql() { [[ "$*" != *"where status='"'ARCHIVED'"'"* ]] || return 3; command psql "$@"; }; export -f psql; "$@"' _ "${R[@]}" --execute; }; expect REGISTER_NOT_READ 'the archived periods cannot be read: not finished' unread; expect RECOVERY_NOT_FINISHED 'an unfinished register allows nothing' $P resume third --decision 'Too early in this test.'
+five=crypto_app,crypto_first,crypto_fourth,crypto_second,crypto_third
+"${R[@]}" --execute > "$tmp/out"; eq 'the same command goes on: what is whole is kept' "$(grep -c '^OK already' "$tmp/out") $(grep -c '^OK restored' "$tmp/out") $(tail -1 "$tmp/out")" "4 1 OK recovered set=$(basename "$set") databases=5 archive=$(sha256sum < "$set/SHA256SUMS" | cut -d' ' -f1) required=$five restored=$five"
 eq 'every period is named with what is next' "$(sed -n 's/^PERIOD \([a-z]* [A-Z]* \(closed\|nothing\)\).*/\1/p' "$tmp/out" | sort | xargs)" 'first ARCHIVED nothing fourth PLANNED closed second ABORTED nothing third DRAINING closed'
 eq 'rows, register and log are those before the disaster' "$(state)" "$before"
 eq 'the rights: archived read only, nobody writes' "$(for d in $all; do rights "$d"; done | xargs -n5 | paste -sd,)" 'f on f f t,t off f f t,t off f f t,t off f f t'
