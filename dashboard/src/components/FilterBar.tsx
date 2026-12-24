@@ -47,7 +47,7 @@ export function FilterBar({ data }: { data?: Report }) {
       ))}
       {list('Часова зона', 'tz', ['Europe/Sofia', 'UTC'], false, p.p_tz)}
       {list('Разрез', 'group', Object.keys(groups), false, p.p_group)}
-      <button onClick={() => set({ run: p.p_run })}>Изчисти</button>
+      <button onClick={() => set({ run: p.p_run, ...(sp.get('period') ? { period: sp.get('period')! } : {}) })}>Изчисти</button>
     </div>
   );
 }

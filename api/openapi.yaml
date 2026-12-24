@@ -6,83 +6,153 @@ info:
     Two ports. 8081 is for n8n and is bound to the Docker bridge only. 8080 is for the Dashboard, behind Traefik.
     Bodies and answers of the engine are passed on as text, so their numbers keep every decimal. The shapes are those of the SQL functions
     in db/baseline/003_api.sql. Errors are {code, message}: on 8081 the code of PostgreSQL and its message, on 8080 without details of SQL.
+    Every answer that a route can give is listed under it, and the tests compare each answer they get with this file.
+    Before a route is found, both ports can also answer 400 (not HTTP), 404 (no such route), 408 (the request did not arrive within 60 seconds)
+    and 431 (headers over 16 kB), all as {code, message}. On 8081 the token is checked first, so an unknown route without it is 401.
 components:
   securitySchemes:
     internal: {type: http, scheme: bearer}
     session: {type: apiKey, in: cookie, name: __Host-crypto_session}
+  parameters:
+    Length: {name: Content-Length, in: header, required: true, description: "The body is read into one buffer of this length. A chunked body is refused with 411. n8n always sends it", schema: {type: integer, minimum: 1}}
   schemas:
-    Error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}}}
+    Error: {type: object, required: [code, message], additionalProperties: false, properties: {code: {type: string}, message: {type: string}}}
     Text: {description: JSON as PostgreSQL wrote it}
+    Session: {type: object, required: [username, expires_at], additionalProperties: false, properties: {username: {type: string}, expires_at: {type: string}}}
+    Health: {type: object, required: [database, backup], additionalProperties: false, properties: {database: {type: boolean}, backup: {type: string}}}
+    LivePeriod:
+      type: object
+      required: [name, status, warmup_from, starts_at, scan_end, drain_end, scan_allowed, monitor_allowed]
+      properties: {name: {type: string}, status: {type: string, enum: [WARMUP, ACTIVE, DRAINING]}, warmup_from: {type: string}, starts_at: {type: string}, scan_end: {type: string}, drain_end: {type: string}, scan_allowed: {type: boolean}, monitor_allowed: {type: boolean}}
+    Periods: {type: array, items: {type: object, required: [name, status, starts_at, scan_end, drain_end], properties: {name: {type: string}, status: {type: string}, starts_at: {type: string}, scan_end: {type: string}, drain_end: {type: string}}}}
   responses:
     Engine: {description: "Answer of the engine, also for SKIPPED_LOCKED, CONFLICT and the like", content: {application/json: {schema: {$ref: "#/components/schemas/Text"}}}}
-    BadRequest: {description: "P0001 or an invalid value", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-    Unauthorized: {description: No valid token or session, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-    Forbidden: {description: "No right in the database (8081), or another Origin (8080)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-    NoPeriod: {description: No period is live, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-    Unavailable: {description: The database cannot be reached. Nothing was repeated by the API, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    BadRequest: {description: "P0001 or an invalid value; on 8080 always BAD_REQUEST. CALLER_GONE is only seen in the log", content: &error {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Unauthorized: {description: No valid token or session, content: *error}
+    Forbidden: {description: "No right in the database (8081), or another Origin (8080)", content: *error}
+    PeriodUnknown: {description: "No such period, or none that can be shown", content: *error}
+    NoPeriod: {description: No period is live, content: *error}
+    LengthRequired: {description: "LENGTH_REQUIRED: no Content-Length", content: *error}
+    TooLarge: {description: "BODY_TOO_LARGE. The limits: 2 MiB, 8 MiB for skip/finish, 4 KiB on 8080", content: *error}
+    JsonOnly: {description: "JSON_ONLY: the body is not application/json", content: *error}
+    TooMany: {description: "Five failures from one address or fifty in all within 15 minutes", headers: {Retry-After: {required: true, description: Seconds, schema: {type: integer}}}, content: *error}
+    Internal: {description: "Any other error of the database: on 8081 with its code and message, on 8080 only INTERNAL", content: *error}
+    Unavailable: {description: "The database cannot be reached, or no connection was free within five seconds. Nothing was repeated by the API", content: *error}
 paths:
   /internal/v1/control:
     post:
       x-port: 8081
       security: [{internal: []}]
+      parameters: [{$ref: "#/components/parameters/Length"}]
       summary: "api.control: every operation of the Scanner and the Monitor. Up to 2 MiB."
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [p], properties: {p: {type: object}}}}}}
-      responses: &engine {"200": {$ref: "#/components/responses/Engine"}, "400": {$ref: "#/components/responses/BadRequest"}, "401": {$ref: "#/components/responses/Unauthorized"}, "403": {$ref: "#/components/responses/Forbidden"}, "409": {$ref: "#/components/responses/NoPeriod"}, "503": {$ref: "#/components/responses/Unavailable"}}
+      responses: &post
+        "200": {$ref: "#/components/responses/Engine"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/NoPeriod"}
+        "411": {$ref: "#/components/responses/LengthRequired"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/JsonOnly"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /internal/v1/receipts:
     get:
       x-port: 8081
       security: [{internal: []}]
       summary: "api.receipts: the stored signals of one cycle"
       parameters: [{name: cycle_key, in: query, required: true, schema: {type: string}}]
-      responses: *engine
+      responses:
+        "200": {$ref: "#/components/responses/Engine"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/NoPeriod"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /internal/v1/period:
     get:
       x-port: 8081
       security: [{internal: []}]
       summary: The live period, its dates, and whether the Scanner and the Monitor may work now
-      responses: *engine
+      responses:
+        "200": {description: The live period, content: {application/json: {schema: {$ref: "#/components/schemas/LivePeriod"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/NoPeriod"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /internal/v1/skip/begin:
     post:
       x-port: 8081
       security: [{internal: []}]
+      parameters: [{$ref: "#/components/parameters/Length"}]
       summary: "api.skip_begin: the job of one hour and what to fetch for it"
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [scheduled_for], properties: {scheduled_for: {type: string, format: date-time}}}}}}
-      responses: *engine
+      responses: *post
   /internal/v1/skip/finish:
     post:
       x-port: 8081
       security: [{internal: []}]
+      parameters: [{$ref: "#/components/parameters/Length"}]
       summary: "api.skip_finish: every fetched page at once. Up to 8 MiB."
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [job, pages], properties: {job: {type: string, format: uuid}, pages: {type: array, items: {type: object, required: [seq, status, body], properties: {seq: {type: integer}, status: {type: integer}, body: {type: string, description: The answer of Binance as text}}}}}}}}}
-      responses: *engine
+      responses: *post
   /healthz:
     get:
       x-port: 8081
       summary: For the container. The state of the backup is information only.
       responses:
-        "200": &health {description: Database reachable or not, content: {application/json: {schema: {type: object, properties: {database: {type: boolean}, backup: {type: string}}}}}}
+        "200": &health {description: Database reachable or not, content: {application/json: {schema: {$ref: "#/components/schemas/Health"}}}}
         "503": *health
   /api/login:
     post:
       x-port: 8080
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [username, password], properties: {username: {type: string}, password: {type: string}}}}}}
-      responses: {"204": {description: "Logged in; Set-Cookie"}, "400": {$ref: "#/components/responses/BadRequest"}, "401": {$ref: "#/components/responses/Unauthorized"}, "403": {$ref: "#/components/responses/Forbidden"}, "429": {description: "Five failures from one address or fifty in all within 15 minutes; Retry-After"}, "503": {$ref: "#/components/responses/Unavailable"}}
+      responses:
+        "204": {description: Logged in, headers: {Set-Cookie: {required: true, schema: {type: string}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/JsonOnly"}
+        "429": {$ref: "#/components/responses/TooMany"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /api/logout:
     post:
       x-port: 8080
       security: [{session: []}]
-      responses: {"204": {description: Session removed}, "401": {$ref: "#/components/responses/Unauthorized"}, "403": {$ref: "#/components/responses/Forbidden"}}
+      responses:
+        "204": {description: Session removed, headers: {Set-Cookie: {required: true, schema: {type: string}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415": {$ref: "#/components/responses/JsonOnly"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /api/session:
     get:
       x-port: 8080
       security: [{session: []}]
-      responses: {"200": {description: "username and expires_at"}, "401": {$ref: "#/components/responses/Unauthorized"}}
+      responses:
+        "200": {description: The session, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /api/periods:
     get:
       x-port: 8080
       security: [{session: []}]
       summary: The live period and every closed one, newest first
-      responses: {"200": {description: List of periods}, "401": {$ref: "#/components/responses/Unauthorized"}}
+      responses:
+        "200": {description: List of periods, content: {application/json: {schema: {$ref: "#/components/schemas/Periods"}}}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /api/report:
     get:
       x-port: 8080
@@ -100,7 +170,13 @@ paths:
         - {name: p_group, in: query, schema: {type: string, default: symbol}}
         - {name: p_page, in: query, schema: {type: integer, minimum: 0, default: 0}}
         - {name: p_detail, in: query, schema: {type: string}}
-      responses: &report {"200": {$ref: "#/components/responses/Engine"}, "400": {$ref: "#/components/responses/BadRequest"}, "401": {$ref: "#/components/responses/Unauthorized"}, "404": {description: Unknown period, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}, "503": {$ref: "#/components/responses/Unavailable"}}
+      responses: &report
+        "200": {$ref: "#/components/responses/Engine"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/PeriodUnknown"}
+        "500": {$ref: "#/components/responses/Internal"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /api/skipped:
     get:
       x-port: 8080

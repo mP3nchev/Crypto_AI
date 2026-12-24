@@ -1,0 +1,548 @@
+{
+ "name": "Crypto AI - SKIPPED MONITOR (func)",
+ "settings": {
+  "timezone": "UTC",
+  "executionOrder": "v1"
+ },
+ "nodes": [
+  {
+   "name": "SK HH10 UTC",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "10 * * * *"
+      }
+     ]
+    }
+   },
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "Config",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "// The address of the API on this server. The token is in the credential, never here.\nconst api='__CRYPTO_API_URL__';\nif(!/^https?:\\/\\/[a-z0-9.-]+(:\\d+)?$/.test(api))throw Error('CONFIG_API_ADDRESS');\nreturn [{json:{api}}];"
+   },
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "name": "Period",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $('Config').first().json.api }}/internal/v1/period",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "position": [
+    440,
+    0
+   ]
+  },
+  {
+   "name": "SK Slot",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json,p=r.body;\nif(r.statusCode===409&&p?.code==='NO_LIVE_PERIOD')return [];\nif(r.statusCode!==200||typeof p?.monitor_allowed!=='boolean')throw Error('PERIOD '+r.statusCode);\nif(!p.monitor_allowed)return [];\nconst at=Date.parse($('SK HH10 UTC').first().json.timestamp);\nif(!Number.isSafeInteger(at))throw Error('BAD_CLOCK');\nreturn [{json:{scheduled_for:new Date(Math.floor((at-600000)/3600000)*3600000+600000).toISOString()}}];"
+   },
+   "position": [
+    660,
+    0
+   ]
+  },
+  {
+   "name": "SK Begin",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Config').first().json.api }}/internal/v1/skip/begin",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({scheduled_for:$json.scheduled_for}) }}",
+    "options": {
+     "response": {
+      "response": {
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 2000,
+   "position": [
+    880,
+    0
+   ]
+  },
+  {
+   "name": "SK Plan",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json;\nif(['LOCKED','IN_PROGRESS','DUPLICATE_SLOT','OUTSIDE_SLOT'].includes(r.status))return [];\nif(r.status!=='PLANNED'||!r.job||!Array.isArray(r.targets))throw Error('PLAN '+r.status);\nreturn [{json:r}];"
+   },
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "name": "SK Has pages",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "more",
+       "leftValue": "={{ $json.targets.length }}",
+       "rightValue": 0,
+       "operator": {
+        "type": "number",
+        "operation": "gt"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "position": [
+    1320,
+    0
+   ]
+  },
+  {
+   "name": "SK Requests",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "// seq is the position in the plan. Nothing here is sorted or grouped.\nreturn $input.first().json.targets.map((t,seq)=>{\n const path={agg:'aggTrades',funding:'fundingRate',trade:'klines',mark:'markPriceKlines'}[t.kind];\n if(!path||!/^[A-Z0-9]{1,16}USDT$/.test(t.symbol)||![t.lo,t.hi].every(Number.isSafeInteger))throw Error('CONTRACT');\n return {json:{seq,url:'https://fapi.binance.com/fapi/v1/'+path+'?symbol='+t.symbol+(['agg','funding'].includes(t.kind)?'':'&interval=1m')+'&startTime='+t.lo+'&endTime='+(t.hi-1)+'&limit=1000'}};\n});"
+   },
+   "position": [
+    1540,
+    -120
+   ]
+  },
+  {
+   "name": "SK Binance",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "batching": {
+      "batch": {
+       "batchSize": 5,
+       "batchInterval": 200
+      }
+     },
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "file"
+      }
+     },
+     "timeout": 15000
+    }
+   },
+   "onError": "continueRegularOutput",
+   "position": [
+    1760,
+    -120
+   ]
+  },
+  {
+   "name": "SK Check",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "// 429, 5xx and no answer are asked for once more, after at least 2 and at most 60 seconds.\nconst page=async(x,i,seq)=>({seq,status:Number(x.json.statusCode)||0,body:x.binary?.data?(await this.helpers.getBinaryDataBuffer(i,'data')).toString('utf8'):''});\nconst pages=[],again=[];let delay=0;\nfor(const [i,x] of $input.all().entries()){\n const {seq,url}=$('SK Requests').itemMatching(i).json,p=await page(x,i,seq),after=x.json.headers?.['retry-after'];\n pages.push(p);\n const pause=Math.max(2,Number(after)||Math.ceil((Date.parse(after)-Date.now())/1000)||0);\n if((p.status===429||p.status===0||p.status>=500)&&pause<=60){again.push({seq,url});delay=Math.max(delay,pause)}\n}\nreturn [{json:{pages,again,delay}}];"
+   },
+   "position": [
+    1980,
+    -120
+   ]
+  },
+  {
+   "name": "SK Retry",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "more",
+       "leftValue": "={{ $json.delay }}",
+       "rightValue": 0,
+       "operator": {
+        "type": "number",
+        "operation": "gt"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "position": [
+    2200,
+    -120
+   ]
+  },
+  {
+   "name": "SK Wait",
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "parameters": {
+    "amount": "={{ $json.delay }}",
+    "unit": "seconds"
+   },
+   "position": [
+    2420,
+    -240
+   ]
+  },
+  {
+   "name": "SK Again",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "return $input.first().json.again.map(json=>({json}));"
+   },
+   "position": [
+    2640,
+    -240
+   ]
+  },
+  {
+   "name": "SK Binance again",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "batching": {
+      "batch": {
+       "batchSize": 5,
+       "batchInterval": 200
+      }
+     },
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "file"
+      }
+     },
+     "timeout": 15000
+    }
+   },
+   "onError": "continueRegularOutput",
+   "position": [
+    2860,
+    -240
+   ]
+  },
+  {
+   "name": "SK Pages",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "// What Binance answered, as text. The database judges it: any other status than 200 becomes INVALID_RESPONSE there.\nconst page=async(x,i,seq)=>({seq,status:Number(x.json.statusCode)||0,body:x.binary?.data?(await this.helpers.getBinaryDataBuffer(i,'data')).toString('utf8'):''});\nconst {job}=$('SK Plan').first().json;\nif(!$('SK Binance').isExecuted)return [{json:{job,pages:[]}}];\nconst pages=$('SK Check').first().json.pages;\nif($('SK Binance again').isExecuted)for(const [i,x] of $input.all().entries()){const {seq}=$('SK Again').itemMatching(i).json;pages[seq]=await page(x,i,seq)}\nreturn [{json:{job,pages}}];"
+   },
+   "position": [
+    3080,
+    0
+   ]
+  },
+  {
+   "name": "SK Finish",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Config').first().json.api }}/internal/v1/skip/finish",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({job:$json.job,pages:$json.pages}) }}",
+    "options": {
+     "response": {
+      "response": {
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 2000,
+   "position": [
+    3300,
+    0
+   ]
+  },
+  {
+   "name": "SK Report",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json;\nif(!r.status||r.status==='LOCKED')throw Error('FINISH '+r.status);\nreturn [{json:{...r,simulation:true,blocked_run:['FAILED','DATA_GAP','PARTIAL','PAUSED','AMBIGUOUS','REPLAY_REQUIRED'].includes(r.status)}}];"
+   },
+   "position": [
+    3520,
+    0
+   ]
+  }
+ ],
+ "connections": {
+  "SK HH10 UTC": {
+   "main": [
+    [
+     {
+      "node": "Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Config": {
+   "main": [
+    [
+     {
+      "node": "Period",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Period": {
+   "main": [
+    [
+     {
+      "node": "SK Slot",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Slot": {
+   "main": [
+    [
+     {
+      "node": "SK Begin",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Begin": {
+   "main": [
+    [
+     {
+      "node": "SK Plan",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Plan": {
+   "main": [
+    [
+     {
+      "node": "SK Has pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Has pages": {
+   "main": [
+    [
+     {
+      "node": "SK Requests",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "SK Pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Requests": {
+   "main": [
+    [
+     {
+      "node": "SK Binance",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Binance": {
+   "main": [
+    [
+     {
+      "node": "SK Check",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Check": {
+   "main": [
+    [
+     {
+      "node": "SK Retry",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Retry": {
+   "main": [
+    [
+     {
+      "node": "SK Wait",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "SK Pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Wait": {
+   "main": [
+    [
+     {
+      "node": "SK Again",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Again": {
+   "main": [
+    [
+     {
+      "node": "SK Binance again",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Binance again": {
+   "main": [
+    [
+     {
+      "node": "SK Pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Pages": {
+   "main": [
+    [
+     {
+      "node": "SK Finish",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "SK Finish": {
+   "main": [
+    [
+     {
+      "node": "SK Report",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ }
+}

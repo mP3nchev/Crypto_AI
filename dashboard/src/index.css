@@ -162,6 +162,14 @@ nav {
 .b7 button:disabled {
   opacity: 0.45;
 }
+.b7 .period {
+  color: var(--muted);
+  font-size: 12px;
+}
+.b7 .labelrow .archived {
+  color: #ffce81;
+  font-size: 13px;
+}
 .b7 .warn {
   padding: 14px;
   background: #302515;

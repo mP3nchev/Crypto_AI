@@ -1,36 +1,29 @@
-import { useEffect, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
-import { SESSION_EXPIRED_EVENT } from '../lib/api';
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, explain, readSession, SESSION_EXPIRED_EVENT } from '../lib/api';
 
 export type SessionState =
   | { status: 'loading' }
+  | { status: 'unavailable'; message: string }
   | { status: 'signed-out'; expired: boolean }
-  | { status: 'signed-in'; email: string | null };
+  | { status: 'signed-in'; username: string };
 
-export function useSession(): SessionState {
-  const [state, setState] = useState<SessionState>({ status: 'loading' });
-
+/** The cookie is not visible to scripts: only the API knows whether there is a session. */
+export function useSession(): { session: SessionState; check: () => Promise<void>; signedOut: () => void } {
+  const [session, setSession] = useState<SessionState>({ status: 'loading' });
+  const check = useCallback(
+    () =>
+      readSession().then(
+        ({ username }) => setSession({ status: 'signed-in', username }),
+        (e: unknown) => setSession(e instanceof ApiError && e.status === 401 ? { status: 'signed-out', expired: false } : { status: 'unavailable', message: explain(e) }),
+      ),
+    [],
+  );
+  const signedOut = useCallback(() => setSession({ status: 'signed-out', expired: false }), []);
   useEffect(() => {
-    if (!supabase) {
-      if (!supabase) setState({ status: 'signed-out', expired: false });
-      return;
-    }
-    const apply = (s: Session | null, expired = false) =>
-      setState(s ? { status: 'signed-in', email: s.user.email ?? null } : { status: 'signed-out', expired });
-
-    supabase.auth.getSession().then(({ data }) => apply(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => apply(s));
-
-    const onExpired = () => {
-      supabase!.auth.signOut({ scope: 'local' }).finally(() => apply(null, true));
-    };
+    void check();
+    const onExpired = () => setSession({ status: 'signed-out', expired: true });
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    return () => {
-      sub.subscription.unsubscribe();
-      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    };
-  }, []);
-
-  return state;
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, [check]);
+  return { session, check, signedOut };
 }

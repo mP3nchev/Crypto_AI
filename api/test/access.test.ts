@@ -9,7 +9,7 @@ import { parse } from 'yaml';
 import { Attempts, network } from '../src/auth.ts';
 import { defaultGateway } from '../src/config.ts';
 import { sha256 } from '../src/password.ts';
-import { bearer, closeSql, dir, docker, environment, file, loginLine, n8n, ORIGIN, PASSWORD, send, sleep, sql, start, TOKEN, type Server } from './common.ts';
+import { announce, bearer, closeSql, dir, docker, environment, file, loginLine, n8n, ORIGIN, PASSWORD, send, sleep, sql, start, TOKEN, type Server } from './common.ts';
 
 let api: Server, visitor = 1;
 const env = environment();
@@ -58,7 +58,7 @@ test('internal: period, errors and limits of the body', async () => {
   await sql('crypto_app', "update crypto_app.periods set status='ACTIVE' where name='live1'");
   assert.deepEqual(JSON.parse((await n8n(api, 'control', '{"p":{"op":"nonsense"}}')).text), { code: 'P0001', message: 'B4_ONLY' });
   assert.equal((await n8n(api, 'skip/begin', '{"scheduled_for":"not a date"}')).status, 400);
-  assert.equal((await n8n(api, 'control', `{"p":"${'x'.repeat(2 * 2 ** 20)}"}`)).status, 413); assert.equal((await n8n(api, 'skip/finish', `{"p":"${'x'.repeat(8 * 2 ** 20)}"}`)).status, 413);
+  assert.equal((await announce(api.inside, '/internal/v1/control', 2 * 2 ** 20 + 1, bearer)).status, 413); assert.equal((await announce(api.inside, '/internal/v1/skip/finish', 8 * 2 ** 20 + 1, bearer)).status, 413);
   assert.equal((await send(api.inside, 'GET', '/internal/v1/receipts?cycle_key=a&cycle_key=b', undefined, bearer)).status, 400);
 });
 

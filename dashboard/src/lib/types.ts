@@ -1,4 +1,4 @@
-// Shapes returned by Supabase (see supabase/paper_trading/004_analytics.sql, 006_dashboard.sql).
+// Shapes of the first Dashboard, still used by the format, calendar and filter helpers.
 // All money / percent values are computed in SQL; the browser only formats them.
 
 export type Direction = 'LONG' | 'SHORT';

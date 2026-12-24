@@ -1,0 +1,545 @@
+{
+ "name": "Crypto AI - PAPER MONITOR (func)",
+ "settings": {
+  "timezone": "UTC",
+  "executionOrder": "v1"
+ },
+ "nodes": [
+  {
+   "name": "B5 Manual",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "parameters": {},
+   "position": [
+    0,
+    300
+   ]
+  },
+  {
+   "name": "B5 Mode",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json,p=r.body;\nif(r.statusCode===409&&p?.code==='NO_LIVE_PERIOD')return [];\nif(r.statusCode!==200||typeof p?.monitor_allowed!=='boolean')throw Error('PERIOD '+r.statusCode);\nconst scheduled=$('B5 HH05 UTC').isExecuted;\nif(scheduled&&!p.monitor_allowed)return [];\nconst stamp=scheduled?Date.parse($('B5 HH05 UTC').first().json.timestamp):null;\nif(scheduled&&!Number.isSafeInteger(stamp))throw Error('BAD_CLOCK');\nreturn [{json:{op:'paper_get_monitor_targets',probe:false,b7_schedule:scheduled,slot_ms:scheduled?Math.floor(stamp/3600000)*3600000+300000:null}}];"
+   },
+   "position": [
+    220,
+    180
+   ]
+  },
+  {
+   "name": "B5 HH05 UTC",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "5 * * * *"
+      }
+     ]
+    }
+   },
+   "position": [
+    0,
+    60
+   ]
+  },
+  {
+   "name": "B5 Targets",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $('Config').first().json.api }}/internal/v1/control",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    },
+    "method": "POST",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({p:$json}) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "position": [
+    440,
+    180
+   ]
+  },
+  {
+   "name": "B5 Plan",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json;\nif(r.statusCode===200&&r.body?.skip===true&&r.body.status==='DUPLICATE_SLOT'&&r.body.job)return [];\nif(r.statusCode!==200||!r.body?.job||!Array.isArray(r.body.targets))throw Error('TARGETS '+r.statusCode);\nreturn [{json:r.body}]"
+   },
+   "position": [
+    660,
+    180
+   ]
+  },
+  {
+   "name": "B5 Has work",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "tasks",
+       "leftValue": "={{ $json.targets.length }}",
+       "rightValue": 0,
+       "operator": {
+        "type": "number",
+        "operation": "gt"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "position": [
+    880,
+    180
+   ]
+  },
+  {
+   "name": "B5 Requests",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const {job,targets}=$input.first().json;return targets.map((t,seq)=>{const path={agg:'aggTrades',funding:'fundingRate',trade:'klines',mark:'markPriceKlines'}[t.kind];if(!path||!/^[A-Z0-9]{1,16}USDT$/.test(t.symbol))throw Error('CONTRACT');return {json:{...t,job,seq,url:'https://fapi.binance.com/fapi/v1/'+path+'?symbol='+t.symbol+(['agg','funding'].includes(t.kind)?'':'&interval=1m')+'&startTime='+t.lo+'&endTime='+(t.hi-1)+'&limit=1000'}}})"
+   },
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "name": "B5 Evaluate once",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "return [{json:{op:'paper_evaluate_positions',job:$('B5 Plan').first().json.job}}]"
+   },
+   "position": [
+    1600,
+    -160
+   ]
+  },
+  {
+   "name": "B5 Binance",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $json.url }}",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 30000
+    }
+   },
+   "onError": "continueRegularOutput",
+   "position": [
+    1540,
+    180
+   ]
+  },
+  {
+   "name": "PAPER CANDLE NORMALIZER",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const page=$('B5 Pages').first(1,$runIndex).json;\nconst response=$input.first().json;\nconst out={op:'paper_ingest_candles',job:page.job,seq:page.seq,rows:[]};\ntry{\n if(response.statusCode!==200||!Array.isArray(response.body))throw Error('HTTP');\n const seen=new Map();\n for(const row of response.body){\n  if(page.kind==='agg'){\n   if(![row.T,row.a,row.f,row.l].every(Number.isSafeInteger)||row.T<page.lo||row.T>=page.hi||row.l<row.f||![+row.p,+row.q].every(v=>Number.isFinite(v)&&v>0))throw Error('AGG_DATA');\n   if(seen.has(row.a))throw Error('DUPLICATE_AGG');\n   seen.set(row.a,[row.T,row.p,row.q,row.a,row.f,row.l]);\n   continue;\n  }\n  const fund=page.kind==='funding';\n  const t=fund?row.fundingTime:row[0];\n  if(!Number.isSafeInteger(t)||t<page.lo||t>=page.hi)throw Error('TIME');\n  const data=fund?[t,row.fundingRate,row.markPrice]:[t,...row.slice(1,5),row[5],row[7]];\n  if(data.length!==(fund?3:7)||data.slice(1).some(x=>!['number','string'].includes(typeof x)||String(x).trim()===''||!Number.isFinite(+x)))throw Error('NUMBER');\n  if(fund){\n   if(row.symbol!==page.symbol||+row.markPrice<=0)throw Error('FUNDING');\n  }else{\n   const [,o,h,l,c,v,q]=data.map(Number);\n   if(t%60000||row[6]!==t+59999||l<=0||l>Math.min(o,c)||h<Math.max(o,c)||v<0||q<0)throw Error('CANDLE');\n  }\n  if(seen.has(t)&&JSON.stringify(seen.get(t))!==JSON.stringify(data))throw Error('CONFLICT');\n  seen.set(t,data);\n }\n out.rows=[...seen.values()].sort((a,b)=>a[0]-b[0]||(page.kind==='agg'?a[3]-b[3]:0));\n}catch(e){out.problem=e.message}\nreturn [{json:out}];"
+   },
+   "position": [
+    1760,
+    180
+   ]
+  },
+  {
+   "name": "B5 Ingest",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $('Config').first().json.api }}/internal/v1/control",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    },
+    "method": "POST",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({p:$json}) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "position": [
+    1980,
+    180
+   ]
+  },
+  {
+   "name": "B5 Receipt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json;if(r.statusCode!==200||!r.body?.job)throw Error('INGEST '+r.statusCode);return [{json:r.body}]"
+   },
+   "position": [
+    2200,
+    180
+   ]
+  },
+  {
+   "name": "B5 Pages",
+   "type": "n8n-nodes-base.splitInBatches",
+   "typeVersion": 3,
+   "parameters": {
+    "batchSize": 1,
+    "options": {}
+   },
+   "position": [
+    1320,
+    0
+   ]
+  },
+  {
+   "name": "B5 Evaluate",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $('Config').first().json.api }}/internal/v1/control",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    },
+    "method": "POST",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({p:$json}) }}"
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "position": [
+    1820,
+    -160
+   ]
+  },
+  {
+   "name": "B5 Report",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const r=$input.first().json;if(r.statusCode!==200||!r.body?.status)throw Error('EVALUATE '+r.statusCode);const result=r.body;\nconst waiting=result.status==='AMBIGUOUS'&&result.reason==='NEED_TRADES';\nreturn [{json:{...result,simulation:true,engine:'B6.1',next_check:waiting?'AGGREGATE_TRADES':result.status==='DATA_GAP'?'RETRY_FROM_CURSOR':null}}]"
+   },
+   "position": [
+    2040,
+    -160
+   ]
+  },
+  {
+   "name": "B8 monitor evidence",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "const scheduled=$('B5 HH05 UTC').isExecuted;\nreturn $input.all().map(({json:r})=>{\n const archived=r.paper_check==='ARCHIVED'||r.skip===true||r.status==='ARCHIVED';\n const phase=archived?'ARCHIVE':scheduled&&!r.preview&&!r.probe?'TECHNICAL':'PROBE';\n const blocked=['FAILED','DATA_GAP','PARTIAL','PAUSED','AMBIGUOUS','REPLAY_REQUIRED'].includes(r.status);\n return {json:{...r,b8:{release:'B9.1',profile:'TECH3',component:'monitor',phase,scheduled,blocked,assessment:'NOT_VALIDATED',eligible_for_oos:false,eligible_for_forward:false,\n  reference:'MACD_2H_SIGN',simulation_only:true,cycle:r.scan_cycle_id??null,run:r.run_id??null,cursor:r.cursor??null,\n  requests:r.metrics?.requests??null,retries:r.metrics?.retries??null,elapsed_ms:r.metrics?.duration_ms??null,\n  rejected:r.counts?.REJECTED??null,invalid:r.counts?.INVALID_DATA??null}}};\n});"
+   },
+   "position": [
+    2340,
+    -160
+   ]
+  },
+  {
+   "name": "Config",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "parameters": {
+    "jsCode": "// The address of the API on this server. The token is in the credential, never here.\nconst api='__CRYPTO_API_URL__';\nif(!/^https?:\\/\\/[a-z0-9.-]+(:\\d+)?$/.test(api))throw Error('CONFIG_API_ADDRESS');\nreturn [{json:{api}}];"
+   },
+   "position": [
+    0,
+    -260
+   ]
+  },
+  {
+   "name": "Period",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "parameters": {
+    "url": "={{ $('Config').first().json.api }}/internal/v1/period",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true,
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Crypto API internal"
+    }
+   },
+   "position": [
+    220,
+    -260
+   ]
+  }
+ ],
+ "connections": {
+  "B5 Manual": {
+   "main": [
+    [
+     {
+      "node": "Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Mode": {
+   "main": [
+    [
+     {
+      "node": "B5 Targets",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 HH05 UTC": {
+   "main": [
+    [
+     {
+      "node": "Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Targets": {
+   "main": [
+    [
+     {
+      "node": "B5 Plan",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Plan": {
+   "main": [
+    [
+     {
+      "node": "B5 Has work",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Has work": {
+   "main": [
+    [
+     {
+      "node": "B5 Requests",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "B5 Evaluate once",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Requests": {
+   "main": [
+    [
+     {
+      "node": "B5 Pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Evaluate once": {
+   "main": [
+    [
+     {
+      "node": "B5 Evaluate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Binance": {
+   "main": [
+    [
+     {
+      "node": "PAPER CANDLE NORMALIZER",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "PAPER CANDLE NORMALIZER": {
+   "main": [
+    [
+     {
+      "node": "B5 Ingest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Ingest": {
+   "main": [
+    [
+     {
+      "node": "B5 Receipt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Receipt": {
+   "main": [
+    [
+     {
+      "node": "B5 Pages",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Pages": {
+   "main": [
+    [
+     {
+      "node": "B5 Evaluate once",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "B5 Binance",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Evaluate": {
+   "main": [
+    [
+     {
+      "node": "B5 Report",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "B5 Report": {
+   "main": [
+    [
+     {
+      "node": "B8 monitor evidence",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Config": {
+   "main": [
+    [
+     {
+      "node": "Period",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Period": {
+   "main": [
+    [
+     {
+      "node": "B5 Mode",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ }
+}
