@@ -33,6 +33,7 @@ for (const [name, h, slow] of [['published at once', 0, 0], ['each published som
   const at = T0 + (h * 2 + 2) * H + 2 * M; if (h) { const r = await s.fire('scanner', at, { slow, wait: 100 }); assert.equal(Date.parse(r.trigger.timestamp), at); } await s.stray(); });
 test('published only after the slot: nothing runs for the missed slot, and the next one has its own execution', async () => {
   const at = T0 + 5 * H + 5 * M; await s.clock(at + 20_000); await s.on('monitor'); await sleep(8000); assert.equal((await s.executions('monitor')).filter((x) => !s.seen.monitor.has(x.id)).length, 0); await s.off('monitor'); const r = await s.fire('monitor', at + H); assert.equal(Date.parse(r.trigger.timestamp), at + H); });
+test('the test clock: an unreadable moment does not stop the scheduler', async () => { const at = T0 + 6 * H + 10 * M; await s.clock(at - 200_000); await s.torn(); const r = await s.fire('skipped', at); assert.equal(Date.parse(r.trigger.timestamp), at); });
 test('two workflows with one schedule and one schedule written twice: the first are told apart, the second is noticed', async () => {
   await s.add('skipped', false, 'copy'); const at = T0 + 7 * H + 10 * M, r = await s.fire(['skipped', 'copy'], at); assert.equal(new Set(r.map((x) => x.id)).size, 2);
   await s.add('skipped', false, 'twice', (w) => { const { interval } = w.nodes.find((n) => n.type.endsWith('.scheduleTrigger')).parameters.rule; interval.push(structuredClone(interval[0])); });

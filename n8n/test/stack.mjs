@@ -1,6 +1,6 @@
 // The isolated stack: PostgreSQL 17, the API image, the mock and n8n, on a network without a way out. Everything is removed at the end.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -76,7 +76,10 @@ export class Stack {
     change(w); const r = await this.rest('POST', '/workflows', { ...w, name: key, active: false }); this.ids[key] = { id: r.id, versionId: r.versionId, trigger: w.nodes.find((n) => n.type.endsWith('.scheduleTrigger')).name }; this.seen[key] = new Set(); return r;
   }
   async sql(database, text, params = []) { let p = this.pools.get(database); if (!p) { p = new pg.Pool({ host: IP(names.db), user: 'postgres', password: 'x', database, max: 2 }); p.on('error', () => {}); this.pools.set(database, p); } return (await p.query(text, params)).rows; }
-  async clock(ms, wall = ms) { writeFileSync(join(dir, 'clock/offset'), `${wall - Date.now()}`); for (const d of ['crypto_live1', 'crypto_twin1']) await this.sql(d, 'update tclock.t set ts=$1', [new Date(ms).toISOString()]); await sleep(120); }
+  // The clock file is replaced in one step. Written in place it is empty for a moment; whoever read it then saw the real date, and the scheduler of
+  // n8n, which plans its next look by the clock, slept until that date: no execution, no error. `torn` does that on purpose.
+  async torn() { const f = join(dir, 'clock/offset'), was = readFileSync(f); writeFileSync(f, ''); await sleep(3000); writeFileSync(`${f}.new`, was); renameSync(`${f}.new`, f); await sleep(120); }
+  async clock(ms, wall = ms) { const f = join(dir, 'clock/offset'); writeFileSync(`${f}.new`, `${wall - Date.now()}`); renameSync(`${f}.new`, f); for (const d of ['crypto_live1', 'crypto_twin1']) await this.sql(d, 'update tclock.t set ts=$1', [new Date(ms).toISOString()]); await sleep(120); }
   async faults(list = []) { await fetch(`${this.mock}/faults`, { method: 'POST', body: JSON.stringify(list) }); }
   async log() { return (await fetch(`${this.mock}/log`)).json(); }
   async executions(kind) { return (await this.rest('GET', `/executions?limit=20&filter=${encodeURIComponent(JSON.stringify({ workflowId: this.ids[kind].id }))}`)).results; }
