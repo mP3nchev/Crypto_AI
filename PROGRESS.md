@@ -1,6 +1,8 @@
 # Crypto AI: PROGRESS
 
-> **CHANGES REQUIRED · [Одит на Етапи 4–5](docs/vps-migration/AUDIT_PHASE_4_5.md).** Разрешени са F45-01–05 и изолирана разработка на Етапи 6 и 7 по §8. Реален cutover остава NO-GO. Без merge и deployment.
+> **ЧАКА ПОВТОРЕН ОДИТ.** Корекциите F67-01–08 и остатъчните F67R-01–05 и F67R2-01–02 са `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) · [одит](docs/vps-migration/AUDIT_PHASE_6_7.md). Реален cutover остава `NO-GO`. Без merge и deployment.
+>
+> **Решение на собственика, 24.12.2026:** TECH3 е прекратен предсрочно, стратегията се сменя след миграцията. Старият Scanner е спрян в n8n. Условията, свързани с 20.01.2027, отпадат. Нов ред: [кратък план](docs/vps-migration/SHORT_PLAN.md).
 
 Последно обновяване: 24.12.2026 г.
 
@@ -11,10 +13,11 @@
 | Анализ и проектиране | Коригирани след A1 |
 | Независим одит A1 | Приети са [документните корекции](docs/vps-migration/A1_REMEDIATION.md). POST-01 остава след TECH3. |
 | Независим одит A2 | [Първи одит](docs/vps-migration/AUDIT_A2.md) · [Повторен преглед](docs/vps-migration/AUDIT_PHASE_3.md). F2-01–03 и F2-05 са приети в изолирания обхват. F2-04 е приета технически чрез F3-03. Остават реален M2-08 и окончателен преглед. |
-| Одит на Етапи 4–5 | [PR #33](docs/vps-migration/AUDIT_PHASE_4_5.md). F3-01–04 са приети. F3-05 е частично изпълнена. Dashboard е приет в изолация. Визуалното одобрение и реалната интеграция остават отворени. |
-| Имплементация | Фази 0 и 1: 11 `DONE`, 2 `PARTIAL`, 1 `BLOCKED`. Фаза 2: 8 `IN REVIEW`, 1 `BLOCKED`. Фаза 3: 7 `IN REVIEW`. Фаза 4: 6 `IN REVIEW`, 1 `BLOCKED`. Фаза 5: 4 `IN REVIEW`. Общо 11 от 63 завършени. [Прегледът е извършен. Остават корекции и оперативни проверки.](docs/vps-migration/AUDIT_PHASE_0_1.md) [Отчет](docs/vps-migration/NIGHT_SESSION_01.md) |
-| Функционална среда | `crypto-ai-func` работи на VPS с PostgreSQL 17 и временни заместители на API и Dashboard. Публичният адрес показва само временната страница. Няма реални данни. |
-| TECH3 forward test | Работи на старата система. Край на scans: 16.01.2027 16:00 UTC. Край на drain и SKIPPED: 20.01.2027 16:00 UTC. |
+| Одит на Етапи 4–5 | [PR #33](docs/vps-migration/AUDIT_PHASE_4_5.md). F3-01–04 са приети. F3-05 е приета технически чрез F45-01. Dashboard е приет в изолация. Визуалното одобрение и реалната интеграция остават отворени. |
+| [Одит на Етапи 6 и 7](docs/vps-migration/AUDIT_PHASE_6_7.md) | F45-01–05 са приети технически. F67-01–08 и остатъчните F67R-01–05 и F67R2-01–02 от повторните одити са коригирани в изолация и чакат преглед: [отчет](docs/vps-migration/PHASE_6_7_REMEDIATION.md). Матрица 5/14, реални условия за старт 0/18. |
+| Имплементация | Фази 0 и 1: 11 `DONE`, 3 `PARTIAL`. Фаза 2: 8 `IN REVIEW`, 1 `BLOCKED`. Фаза 3: 7 `IN REVIEW`. Фаза 4: 6 `IN REVIEW`, 1 `BLOCKED`. Фаза 5: 4 `IN REVIEW`. Фаза 6: 7 `IN REVIEW`, 2 `BLOCKED`. Фаза 7: 7 `BLOCKED`, инструментите чакат повторен одит. Общо 11 от 63 завършени. [Прегледът е извършен. Остават корекции и оперативни проверки.](docs/vps-migration/AUDIT_PHASE_0_1.md) [Отчет](docs/vps-migration/NIGHT_SESSION_01.md) |
+| Функционална среда | `crypto-ai-func` работи на VPS с PostgreSQL 17 и временни заместители на API и Dashboard. Публичният адрес показва само временната страница. Няма реални данни. Off-site backup работи от 24.12, 13:21 UTC: [отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md). |
+| TECH3 forward test | Прекратен на 24.12.2026 по решение на собственика. Без отворени позиции. Старият Monitor и базата остават до проверен финален архив. |
 | Промени по работещи системи | Няма. Новата среда е отделен Docker проект. |
 
 Документи: [TECHNICAL_SPEC.md](docs/vps-migration/TECHNICAL_SPEC.md) и [EXECUTION_PLAN.md](docs/vps-migration/EXECUTION_PLAN.md).
@@ -55,9 +58,9 @@ SHA на самата документация е SHA на commit-а, преда
 |---|---|---|---|
 | M0-01 | Повторна проверка, че Supabase, n8n и Git още съвпадат с базовата ревизия | Разрешение от собственика | `DONE` |
 | M0-02 | Archive tags и клон `migration/vps` | M0-01 | `DONE` |
-| M0-03 | Source Archive за двата проекта и Portable Migration Archive за `crypto_ai` (spec 3.6) | M0-01, Q2 | `BLOCKED`: достъп до базите и `age` ключ; скриптовете са проверени само със синтетични данни |
+| M0-03 | Source Archive за двата проекта и Portable Migration Archive за `crypto_ai` (spec 3.6) | M0-01, Q2 | `IN REVIEW`: архивите от 25.12 са в Google Drive, restore с частния ключ `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
 | M0-04 | Пълен обезличен архив на двата live workflow-а, основа за новите копия и повторим diff | M0-01 | `DONE` |
-| M0-05 | Матрица на replay входовете, проверка на живия Dashboard и референтни отчети | M0-01; отчети: вход от собственика | `PARTIAL`: матрицата и ревизията са готови; отчетите чакат вход от собственика |
+| M0-05 | Матрица на replay входовете, проверка на живия Dashboard и референтни отчети | M0-01; отчети: вход от собственика | `PARTIAL`: матрицата е готова, има 14 контролни стойности; отчетите чакат вход от собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
 | M0-06 | Маркиране на legacy документи и нов root README | M0-02 | `DONE` |
 | M0-07 | `batch9/check.sh` и `batch10/test.sql` в CI | M0-02 | `DONE` |
 
@@ -71,7 +74,7 @@ SHA на самата документация е SHA на commit-а, преда
 | M1-04 | Hostname за func среда, Traefik labels и TLS | M1-03, M1-05, Q3 | `DONE` |
 | M1-05 | CI build на `api`, `dashboard` и `backup` към GHCR | M0-02 | `DONE` |
 | M1-06 | Secrets и PostgreSQL в func среда | M1-03, M1-05 | `DONE` |
-| M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | M1-06, Q1 | `PARTIAL`: локалното копие и restore работят; off-site е `BLOCKED` |
+| M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | M1-06, Q1 | `PARTIAL`: off-site копието работи, два автоматични прозореца минаха (24.12, 15:20 и 18:20 UTC); остава restore с ключа на собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
 
 ### Фаза 2: PostgreSQL и SQL
 
@@ -84,7 +87,7 @@ SHA на самата документация е SHA на commit-а, преда
 | M2-05 | Планиране с `api.skip_begin`, атомарен запис и оценяване в `api.skip_finish` | M2-03 | `IN REVIEW`: изпълнена, чака A2 |
 | M2-06 | `crypto_app.periods`, `ops.period`, `api.period`, `db/period.sql` и `db/period.sh` | M2-03 | `IN REVIEW`: изпълнена, чака A2 |
 | M2-07 | Начално състояние и първи scan в чиста база | M2-06 | `IN REVIEW`: изпълнена, чака A2 |
-| M2-08 | Restore на реалния преносим архив в PostgreSQL 17 | M0-03, M2-04 | `BLOCKED` за реален restore до M0-03; синтетичната репетиция минава |
+| M2-08 | Restore на реалния преносим архив в PostgreSQL 17 | M0-03, M2-04 | `IN REVIEW`: реалният преносим архив е възстановен, 44 таблици, `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
 | M2-09 | Адаптирани SQL тестове върху новия baseline в CI | M2-04, M2-05, M2-06, M2-07 | `IN REVIEW`: изпълнена, чака A2 |
 
 ### Фаза 3: API и автентикация
@@ -128,27 +131,27 @@ SHA на самата документация е SHA на commit-а, преда
 
 | ID | Задача | Зависи от | Статус |
 |---|---|---|---|
-| M6-01 | Replay harness от записани входове | A2, M0-03 | `NOT STARTED` |
-| M6-02 | Scoring и решения | M6-01 | `NOT STARTED` |
-| M6-03 | Портфейл, пари и SKIPPED | M6-01 | `NOT STARTED` |
-| M6-04 | Отчети | M3-05, M6-01 | `NOT STARTED` |
-| M6-05 | Интеграционна идемпотентност и отказ | M4-06 | `NOT STARTED` |
-| M6-06 | T10: snapshot след 22:02 scan и продължение до преди 08:02 UTC | M0-03, M1-06, M4-06 | `NOT STARTED` |
-| M6-07 | Репетиция на пълния cutover и връщане | M4-06, M5-04 | `NOT STARTED` |
-| M6-08 | Disaster recovery, рестарт и ресурси за 72 часа | M1-07, M5-04 | `NOT STARTED` |
-| M6-09 | Пакет за A3 | M6-02, M6-03, M6-04, M6-05, M6-06, M6-07, M6-08 | `NOT STARTED` |
+| M6-01 | Replay harness от записани входове | A2, M0-03 | `IN REVIEW`: синтетични данни; чака финалния архив. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-02 | Scoring и решения | M6-01 | `IN REVIEW`: синтетични данни; чака финалния архив. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-03 | Портфейл, пари и SKIPPED | M6-01 | `IN REVIEW`: синтетични данни; чака финалния архив. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-04 | Отчети | M3-05, M6-01 | `IN REVIEW`: синтетични данни; чака финалния архив и M0-05. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-05 | Интеграционна идемпотентност и отказ | M4-06 | `IN REVIEW`. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-06 | T10: snapshot след 22:02 scan и продължение до преди 08:02 UTC | M0-03, M1-06, M4-06 | `BLOCKED`: процедурата е проверена в изолация; трите истински нощи са `NOT PROVEN`. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-07 | Репетиция на пълния cutover и връщане | M4-06, M5-04 | `IN REVIEW`: репетицията е в изолация. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-08 | Disaster recovery, рестарт и ресурси за 72 часа | M1-07, M5-04 | `BLOCKED`: възстановяването е проверено в изолация; 72 часа и истинско копие са `NOT PROVEN`. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
+| M6-09 | Пакет за A3 | M6-02, M6-03, M6-04, M6-05, M6-06, M6-07, M6-08 | `IN REVIEW`: 5 от 14 критерия са `PASS`, 9 са `NOT PROVEN`; A3 не е приет. [доказателства](docs/vps-migration/PHASE_6_REPORT.md) |
 
 ### Фаза 7: Cutover и наблюдение
 
 | ID | Задача | Зависи от | Статус |
 |---|---|---|---|
-| M7-01 | Проверка на края и финален export | Край на TECH3 drain, M0-03 | `NOT STARTED` |
-| M7-02 | Архивна база на VPS от преносимия архив | M6-09, M7-01 | `NOT STARTED` |
-| M7-03 | Production deployment и нова база за период | A3, M7-02, Q4 | `NOT STARTED` |
-| M7-04 | Старт: unpublish на старите workflow-и, подготвителен Monitor и SKIPPED, после Scanner | M7-05 | `NOT STARTED` |
-| M7-05 | Превключване на `<DASHBOARD_HOST>` към новите `dashboard` и `api` | M7-03 | `NOT STARTED` |
-| M7-06 | Проверка на първите 24 часа | M7-04 | `NOT STARTED` |
-| M7-07 | Наблюдение 14 дни | M7-06 | `NOT STARTED` |
+| M7-01 | Проверка на края и финален export | Край на TECH3 drain, M0-03 | `BLOCKED`: край на drain, M0-03. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
+| M7-02 | Архивна база на VPS от преносимия архив | M6-09, M7-01 | `BLOCKED`: M7-01. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
+| M7-03 | Production deployment и нова база за период | A3, M7-02, Q4 | `BLOCKED`: A3, M7-02, Q4. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
+| M7-04 | Старт: unpublish на старите workflow-и, подготвителен Monitor и SKIPPED, после Scanner | M7-05 | `BLOCKED`: M7-05. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
+| M7-05 | Превключване на `<DASHBOARD_HOST>` към новите `dashboard` и `api` | M7-03 | `BLOCKED`: M7-03 и визуално одобрение. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
+| M7-06 | Проверка на първите 24 часа | M7-04 | `BLOCKED`: M7-04. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
+| M7-07 | Наблюдение 14 дни | M7-06 | `BLOCKED`: M7-06. Инструментът е проверен в изолация: [доказателства](docs/vps-migration/PHASE_7_REPORT.md) |
 
 ### Фаза 8: Release и закриване
 
@@ -209,7 +212,7 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 
 ## 8. Следваща разрешена сесия
 
-[Независим одит на PR #33](docs/vps-migration/AUDIT_PHASE_4_5.md) · [Етап 4](docs/vps-migration/PHASE_4_REPORT.md) · [Етап 5](docs/vps-migration/PHASE_5_REPORT.md). Собственикът възлага F45-01–05, оптимизацията на тестовете и CI и програмната реализация на Етапи 6 и 7 в изолация. Разрешението за разработка не затваря оперативните предпоставки от плана.
+[Одит на Етапи 6 и 7](docs/vps-migration/AUDIT_PHASE_6_7.md) · [Draft PR #34](https://github.com/mP3nchev/Crypto_AI/pull/34). Работи в същия клон `opus/f45-fixes-stage6-7` върху актуалния HEAD. Одитираният код е `bc53042`. Не създавай друг PR.
 
 | ID | Задача извън основните 63 | Статус |
 |---|---|---|
@@ -222,18 +225,34 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | F3-02 | До 5 връзки за роля при ротация на pools | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
 | F3-03 | Ненулев код при неуспешно съгласуване на правата (F2-04) | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
 | F3-04 | OpenAPI и тестове на статусите | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
-| F3-05 | Успешни тежки jobs под товар | `IN REVIEW` (F45-01): [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
-| F45-01 | API load, бизнес статус и конкуренция при SKIPPED | `NOT STARTED` |
-| F45-02 | Строго сравнение на повторно експортираните workflows | `NOT STARTED` |
-| F45-03 | Точен slot, един execution и повторяем scheduler тест | `NOT STARTED` |
-| F45-04 | Таван от три TAAPI заявки, включително retries, само в mock smoke сценарий | `NOT STARTED` |
-| F45-05 | Проверка на всеки отговор при повторение и отрицателни контроли | `NOT STARTED` |
+| F3-05 | Успешни тежки jobs под товар | `DONE` (чрез F45-01): [доказателства](docs/vps-migration/PHASE_3_REMEDIATION.md) |
+| F45-01 | API load, бизнес статус и конкуренция при SKIPPED | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_4_5_REMEDIATION.md) |
+| F45-02 | Строго сравнение на повторно експортираните workflows | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_4_5_REMEDIATION.md) |
+| F45-03 | Точен slot, един execution и повторяем scheduler тест | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_4_5_REMEDIATION.md) |
+| F45-04 | Таван от три TAAPI заявки, включително retries, само в mock smoke сценарий | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_4_5_REMEDIATION.md) |
+| F45-05 | Проверка на всеки отговор при повторение и отрицателни контроли | `DONE` (техническа част): [доказателства](docs/vps-migration/PHASE_4_5_REMEDIATION.md) |
+| F67-01 | HIGH · Обвързване на A3 с конкретния release | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-02 | HIGH · Пълнота на доказателствата | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-03 | HIGH · Валидно приключване след 14 дни | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-04 | HIGH · Пропуснати или двойни изпълнения на n8n | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-05 | MEDIUM-HIGH · Точност на финансовите сравнения | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-06 | MEDIUM-HIGH · Доказателства за T10 и предварителен избор на replay | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-07 | HIGH · Разрешение преди всяко оперативно действие | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67-08 | HIGH · Пълнота на backup комплекта и права след recovery | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md) |
+| F67R-01 | HIGH · Противоречиви доказателства за ресурсите | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#повторен-одит-f67r-0105) |
+| F67R-02 | HIGH · Граници на 14-те дни и моменти на действията | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#повторен-одит-f67r-0105) |
+| F67R-03 | MEDIUM-HIGH · Изпълнения извън графика | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#повторен-одит-f67r-0105) |
+| F67R-04 | HIGH · Еднакво разрешение в JavaScript и SQL | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#повторен-одит-f67r-0105) |
+| F67R-05 | HIGH · Имена на базите при backup и recovery | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#повторен-одит-f67r-0105) |
+| F67R2-01 | Непрекъснато наблюдение от старта | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#последни-забележки-f67r2-0102) |
+| F67R2-02 | Recovery комплект след финалния архив на TECH3 | `IN REVIEW`: [доказателства](docs/vps-migration/PHASE_6_7_REMEDIATION.md#последни-забележки-f67r2-0102) |
 
-1. От проверения HEAD на `opus/f3-fixes-stage4-5` с този одит създайте `opus/f45-fixes-stage6-7`. Отделни локални commits, групиран push и един Draft PR към `opus/f3-fixes-stage4-5`. Без промени по #31–33.
-2. Оптимизирайте дублирания CI за новия клон, запазете пълния PR пакет, required checks, интеграционните branches и правилата за images. Не променяйте `paper-trading.yml` или `batch8/SHA256SUMS`. Без глобално почистване или спиране на чужди и активни тестове. Целеви проверки при разработка и пълна регресия на финалния SHA.
-3. След F45-01–05 изпълнете M6-01–09 и M7-01–07 в изолирания им обхват по [плана](docs/vps-migration/EXECUTION_PLAN.md) и [спецификацията](docs/vps-migration/TECHNICAL_SPEC.md). Реализирайте replay, сравнения, проверки за GO/NO-GO, export/restore, cutover, rollback и наблюдение. Ред на репетицията M7-01 → 02 → симулирана проверка на условията → 03 → 05 → 04 → 06 → 07. Проверете и отказите. Симулация не може да даде реално GO.
-4. Само временни локални среди и CI, синтетични или вече разрешени обезличени fixtures, mock услуги и временни ключове. Без реален достъп до VPS, Supabase, работещия n8n, Drive, DNS, Traefik, Dashboard, TECH3, Binance, TAAPI или Telegram. Без публикуване на images и работещи workflows. Без merge, auto-merge, force push и deployment.
-5. Разделете кода, изолираните тестове и неизпълнените реални условия. Не затваряйте M0-03, M0-05, M1-07, M2-08, M4-07, A2, A3 или A4. Трите нощи, 72 часа, финалният TECH3 export след 20.01.2027 16:15 UTC, 24 часа и 14 дни изискват реални доказателства. M7-03 нататък на живо изисква приет A3, §11.3 и решение на собственика. Стоп преди оперативни действия и Етап 8. Предайте точен SHA, CI и доказателства за независим преглед.
+1. Следва независим повторен одит на F67-01–08, F67R-01–05 и F67R2-01–02 върху финалния SHA от PR #34. Входът е [отчетът за корекциите](docs/vps-migration/PHASE_6_7_REMEDIATION.md).
+2. До резултата няма нова разработка. При забележки се работи в същия клон, само в изолирана среда и със синтетични данни.
+3. Без достъп до реални VPS, n8n, Supabase, TAAPI, Google Drive или реални архиви. Без промени по стратегията и POST-01, merge, публикуване на images, deployment или cutover. Спри преди Етап 8.
+4. Изборът на исторически момент за T10 се прави и записва преди първата от трите нощи ([RUNBOOK](deploy/RUNBOOK.md)).
+
+M0-05, M1-07, M4-07, A2, A3 и A4 остават отворени; M0-03 и M2-08 чакат преглед. Реален cutover остава `NO-GO`.
 
 ## 9. Журнал
 
@@ -256,3 +275,12 @@ A1 → корекции → фаза 0 → фази 1 и 2 паралелно �
 | 23.12.2026 | Етап 5: Dashboard без Supabase, с избор на период, проверен в истински браузър. [Отчет](docs/vps-migration/PHASE_5_REPORT.md). Няма deployment. |
 | 23.12.2026 | Обща синтетична проверка от Scanner до Dashboard. Работата спира преди Етап 6 и чака одит. |
 | 24.12.2026 | [Одит на Етапи 4–5](docs/vps-migration/AUDIT_PHASE_4_5.md) върху `1c310e5` от [#33](https://github.com/mP3nchev/Crypto_AI/pull/33). `37234eb` има неуспешен API load, а `1c310e5` е без CI. Разрешени са корекции, оптимизация на изпълнението и изолирани Етапи 6–7. |
+| 24.12.2026 | Корекции F45-01–05, Етап 6 и инструментите за Етап 7, само в изолация и със синтетични данни. [Корекции](docs/vps-migration/PHASE_4_5_REMEDIATION.md) · [Етап 6](docs/vps-migration/PHASE_6_REPORT.md) · [Етап 7](docs/vps-migration/PHASE_7_REPORT.md) · [Матрица T1–T10](docs/vps-migration/evidence/README.md). Работата спира преди реални действия и чака преглед. |
+| 24.12.2026 | [Одит на Етапи 6 и 7](docs/vps-migration/AUDIT_PHASE_6_7.md) върху `bc53042` в PR #34. F45-01–05 са приети технически. Следват F67-01–08 в изолация и повторен независим преглед. |
+| 24.12.2026 | Корекции F67-01–08 само в изолация и със синтетични данни. [Отчет](docs/vps-migration/PHASE_6_7_REMEDIATION.md). Одитите и оперативните блокери остават отворени. Чака повторен независим одит. |
+| 24.12.2026 | Повторен одит на PR #34 върху `4ba4ee1`: пет остатъчни констатации F67R-01–05. Коригирани са само в изолация и със синтетични данни. [Отчет](docs/vps-migration/PHASE_6_7_REMEDIATION.md#повторен-одит-f67r-0105). Чака нов независим преглед. |
+| 24.12.2026 | Две последни забележки върху `37ba7ed`: F67R2-01 и F67R2-02. Коригирани са само в изолация. [Отчет](docs/vps-migration/PHASE_6_7_REMEDIATION.md#последни-забележки-f67r2-0102). Чака независим преглед. |
+| 24.12.2026 | Оперативни задачи от Етапи 0–2. Off-site backup на `crypto-ai-func` е поправен и работи. Открита е пауза на TECH3 заради TAAPI. M0-03, M0-05, M1-07 и M2-08 остават отворени и чакат собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md). |
+| 24.12.2026 | TAAPI работи отново с нов ключ. Собственикът вдигна паузата, после прекрати TECH3. Scanner е спрян. Миграцията продължава по [кратък план](docs/vps-migration/SHORT_PLAN.md). |
+| 25.12.2026 | Финален архив на двете бази и restore от Google Drive с ключа на собственика: всичко съвпада. M0-03 и M2-08 са `IN REVIEW`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
+| 25.12.2026 | Новата версия `1108b66` е в `crypto-ai-func`: API, Dashboard и backup са `healthy`. Историята на TECH3 е заредена като `ARCHIVED` само за четене, 19 проверки минаха. Старият Monitor, старият Dashboard и Supabase не са пипани. [Кратък план](docs/vps-migration/SHORT_PLAN.md). |

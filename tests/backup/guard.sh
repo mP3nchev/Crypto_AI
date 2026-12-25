@@ -34,7 +34,8 @@ mkdir -p "$work/is"; pub=$(cat "$work/key.pub" 2>/dev/null || run src cat /w/key
 expect TEST_KEY_ENABLED 'first start: test key with real data' init -e TEST_KEY=yes
 expect AGE_RECIPIENT_MISSING 'first start: no owner key' init
 [[ -z "$(docker run --rm --user 0 -v "$work/is:/s" "$img" find /s -name test.key -o -name recipients)" ]]; pass 'no key was created'
-expect 'ERROR AGE_RECIPIENT' 'first start: invalid owner key' init -e AGE_RECIPIENT="${pub%?}q"
+last=q; [[ "$pub" != *q ]] || last=p # one key of 32 already ends with q
+expect 'ERROR AGE_RECIPIENT' 'first start: invalid owner key' init -e AGE_RECIPIENT="${pub%?}$last"
 expect REMOTE_MISSING 'first start: no off-site target' init -e AGE_RECIPIENT="$pub"
 docker run --rm --user 0 -v "$work/is:/s" -v "$work/rclone.conf:/r:ro" "$img" cp /r /s/backup/rclone.conf
 init -e AGE_RECIPIENT="$pub" -e REMOTE=$REM | grep -q 'OK secrets'; pass 'first start with a complete configuration'

@@ -2,12 +2,20 @@
 # Throwaway PostgreSQL only: never touches Supabase, n8n or the VPS.
 name: vps-migration
 
+# A branch with work in progress is checked once, through its pull request. The branches that others build on are checked on every push too.
 on:
   push:
+    branches: [main, "migration/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to a pull request stops only the older run of the same pull request. Every other run has a group of its own.
+concurrency:
+  group: vps-migration-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   live-sql:
@@ -32,7 +40,7 @@ jobs:
           docker run -d --name pg17 --network host -e PGPORT -e POSTGRES_PASSWORD=postgres \
             -e POSTGRES_INITDB_ARGS="--locale-provider=icu --icu-locale=en-US --locale=C.UTF-8" \
             postgres@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
-          for i in $(seq 60); do psql -Xqd postgres -c 'select 1' >/dev/null 2>&1 && exit 0; sleep 1; done
+          for _ in $(seq 60); do psql -Xqd postgres -c 'select 1' >/dev/null 2>&1 && exit 0; sleep 1; done
           docker logs pg17; exit 1
       - name: Build equals live, strict suites and broken-assert tests
         run: bash scripts/ci/check_live_sql.sh
@@ -47,6 +55,9 @@ jobs:
           node-version: 22
       - run: node n8n/tools/check.mjs
       - run: bash tests/ops/archive_tags.sh
+      # The judges of phases 6 and 7 on made-up inputs, and the evidence in the repository: 3 means consistent, with something not proven.
+      - run: node --test --test-reporter=spec tests/cutover/checks.test.mjs tests/cutover/permit.test.mjs
+      - run: node ops/evidence.mjs || [ $? -eq 3 ]
 
   n8n:
     name: Workflows in n8n (${{ matrix.suite }})
@@ -55,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [equal, skipped, faults, scan, smoke]
+        suite: [equal, skipped, faults, breaks, scan, smoke, control]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -135,6 +146,38 @@ jobs:
       - run: npm install --no-save --prefix dashboard/e2e playwright@1.63.0 && npx --prefix dashboard/e2e playwright install --with-deps chromium
       - run: dashboard/e2e/run.sh ${{ matrix.suite }}
 
+  phase6:
+    name: Replay T1 to T6, a night of T10, final export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: npm install --no-save --ignore-scripts alasql@4.23.5
+      - run: tests/migration/selftest.sh
+      - run: tests/migration/night.sh
+      - run: tests/cutover/export.sh
+
+  phase7:
+    name: Rehearsal of cutover, way back and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --prefix api
+      - run: |
+          docker build -q -f api/Dockerfile -t crypto-ai-api:dev .
+          docker build -q -f dashboard/Dockerfile -t crypto-ai-dashboard:dev .
+          docker build -q -f deploy/backup/Dockerfile -t crypto-ai-backup:dev .
+      - run: node --test --test-reporter=spec --test-timeout=900000 tests/cutover/cutover.test.mjs
+      - run: tests/cutover/server.sh
+
   integration:
     name: Scanner to Dashboard
     runs-on: ubuntu-latest
@@ -159,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin, settle]
+        suite: [baseline, rights, migrations, equal, equal_full, skip, period, first_scan, batches, restore, admin, settle, recover]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

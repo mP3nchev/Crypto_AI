@@ -275,10 +275,11 @@ Wrappers в schema `api` (`SECURITY DEFINER`, фиксиран `search_path`):
 PLANNED ──► WARMUP ──► ACTIVE ──► DRAINING ──► CLOSED ──► ARCHIVED
                 └── отказ ──► PLANNED (Scanner не е стартиран)
 PLANNED ──► DISCARDED          датите се освобождават, базата остава
+ACTIVE, DRAINING ──► ABORTED   връщане след старт: писмено решение, базата остава за анализ
 проверен restore ──► CLOSED    без WARMUP и ACTIVE
 ```
 
-Един скрипт `db/period.sh` изпълнява всички преходи: `init`, `create`, `check`, `warmup`, `activate`, `cancel`, `discard`, `drain`, `close`, `adopt`, `archive` и `list`:
+Един скрипт `db/period.sh` изпълнява всички преходи: `init`, `create`, `check`, `warmup`, `activate`, `cancel`, `discard`, `abort`, `drain`, `close`, `adopt`, `archive` и `list`:
 
 - `init <isolated|operational>` създава ролите и регистъра и записва еднократно за какво е сървърът.
 

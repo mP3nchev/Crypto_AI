@@ -1,0 +1,234 @@
+{
+ "note": "method is the procedure on synthetic data; status is the criterion of TECHNICAL_SPEC 11.2. Checked by ops/evidence.mjs",
+ "criteria": [
+  {
+   "id": "T1",
+   "kind": "H",
+   "criterion": "schema: functions, columns, constraints, indexes and triggers after a restore",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "only the listed differences",
+   "actual": "1 restore checked",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T2",
+   "kind": "R",
+   "criterion": "scoring of every recorded scan through the nodes of the new copy",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "0 differences in score, direction, regime, SL, TP and tier",
+   "actual": "cases 1+33+33, 0 differences; recorded decisions LONG 34, SHORT 38, REJECTED 53",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T2b",
+   "kind": "H",
+   "criterion": "final decision as recorded",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "the same after the restore",
+   "actual": "cases 72, 0 differences",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T2b",
+   "kind": "C",
+   "criterion": "final decision: one case for each reason of refusal, with made-up Freshness and Book",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "the expected reason",
+   "actual": "cases 12+4, 0 differences",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "PASS",
+   "outstanding": "",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T3",
+   "kind": "R",
+   "criterion": "positions and events from an empty database",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "0 differences in number, status, order, time, price and reason",
+   "actual": "rows 317+317, 0 differences",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T4",
+   "kind": "R",
+   "criterion": "money: quantity, fees, slippage, funding, P&L, balance, equity and drawdown",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "exactly equal numeric",
+   "actual": "rows 98+98, 0 differences",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T5",
+   "kind": "R",
+   "criterion": "SKIPPED: every independent run",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "0 differences",
+   "actual": "rows 188+188, 0 differences",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T5b",
+   "kind": "C",
+   "criterion": "SKIPPED: every check of the raw answers of Binance",
+   "command": "db/tests/equal.sh; db/tests/skip.sh",
+   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "fixture": "synthetic pages of db/tests/world.sql",
+   "expected": "the same problem and status as the old function",
+   "actual": "all pass",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "PASS",
+   "outstanding": ""
+  },
+  {
+   "id": "T6",
+   "kind": "H",
+   "criterion": "reports: at least 6 filters, two time zones, all pages",
+   "command": "tests/migration/run.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic TECH3 of db/tests/world.sql, result 3e58ece7b8c4e0a3",
+   "expected": "the same canonical JSON",
+   "actual": "questions 58, 0 differences",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "run on the final archive of TECH3 with tests/migration/run.sh --archive --key (after M7-01), then A3",
+   "result": {
+    "file": "replay_synthetic.json",
+    "sha256": "b540f2045cf726423dae9cdaaddb87bd9fb948bd875158ef732b1ea3ac2a8087"
+   }
+  },
+  {
+   "id": "T7",
+   "kind": "C",
+   "criterion": "repeats: every row and column of 3.3.1 (T7_T9.md)",
+   "command": "api/test/contract.test.ts; tests/integration/flow.test.mjs; db/tests/first_scan.sh; db/tests/skip.sh",
+   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "fixture": "recorded calls of two synthetic days",
+   "expected": "the agreed status and the same final state",
+   "actual": "every cell has a test, all pass",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "PASS",
+   "outstanding": ""
+  },
+  {
+   "id": "T8",
+   "kind": "C",
+   "criterion": "API, PostgreSQL or n8n stops before and after the commit (T7_T9.md)",
+   "command": "n8n/test/breaks.test.mjs; n8n/test/faults.test.mjs; n8n/test/scan.test.mjs; n8n/test/skipped.test.mjs; api/test/contract.test.ts",
+   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "fixture": "synthetic hours in n8n 3.4.4",
+   "expected": "the state of a run without a break, or the agreed status",
+   "actual": "all pass",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "PASS",
+   "outstanding": ""
+  },
+  {
+   "id": "T9",
+   "kind": "C",
+   "criterion": "missing data: empty or missing page, a minute, 429, 5xx, timeout, invalid JSON (T7_T9.md)",
+   "command": "n8n/test/faults.test.mjs; n8n/test/scan.test.mjs; n8n/test/skipped.test.mjs",
+   "sha": "506d14fa994a3ea906dec383c6342c29223e762e",
+   "fixture": "synthetic hours in n8n 3.4.4",
+   "expected": "the status and pause of the old logic, no made-up price",
+   "actual": "all pass",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "PASS",
+   "outstanding": ""
+  },
+  {
+   "id": "T10",
+   "kind": "R",
+   "criterion": "one night from a chosen recorded snapshot with an active position",
+   "command": "tests/migration/night.sh; ops/night.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "synthetic night, moved clock",
+   "expected": "equal up to the common cursor, only explained boundary minutes",
+   "actual": "48 checks pass",
+   "data": "synthetic",
+   "method": "PASS",
+   "status": "NOT PROVEN",
+   "outstanding": "choose and record the snapshot with an active position from an available historical archive before the first of the three nights (ops/night.sh choose), replay it, then A3"
+  },
+  {
+   "id": "T10",
+   "kind": "LIVE",
+   "criterion": "three real nights after the 22:02 scan",
+   "command": "ops/night.sh",
+   "sha": "d0d8d567514217b31cc90991e99f6f8a9899dd3f",
+   "fixture": "none",
+   "expected": "three nights equal up to the common cursor",
+   "actual": "no real night yet",
+   "data": "none",
+   "method": "NOT PROVEN",
+   "status": "NOT PROVEN",
+   "outstanding": "three different nights on the isolated server with simulated=false and the recorded choice of the replay, no scans and no TAAPI (deploy/RUNBOOK.md)",
+   "nights": []
+  }
+ ]
+}

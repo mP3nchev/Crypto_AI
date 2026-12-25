@@ -1,6 +1,7 @@
 // Stands for everything that n8n talks to: Binance and TAAPI over HTTPS, the RPC of the old database, and a gate in front of the new API.
 // The network has no way out, so a request to anything else fails. Faults are set by the test through port 8090:
-// status/text/headers answer in its place, hang never answers, cut leaves one row out, drop does the work and loses the answer.
+// status/text/headers answer in its place, hang never answers, cut leaves one row out, drop does the work and loses the answer,
+// delay holds the request back before the work.
 const { now } = require('/test/clock.cjs');
 const fs = require('fs'), http = require('http'), https = require('https'), { Pool } = require('/app/node_modules/pg');
 const db = new Pool({ host: 'db', user: 'postgres', password: 'x', database: 'crypto_twin1', max: 4 }); db.on('error', () => {});
@@ -41,9 +42,10 @@ const serve = async (req, res) => {
   const line = { host, method: req.method, url: req.url, at: Date.now(), auth: req.headers.authorization ? 'yes' : undefined, body: host === 'fapi.binance.com' ? undefined : body.toString().slice(0, 3e6), fault: fault ? { ...fault, times: undefined } : undefined }; log.push(line);
   const send = (status, text, headers = {}) => { line.status = status; res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(text); };
   try {
+    if (fault?.delay) await new Promise((ok) => setTimeout(ok, fault.delay));
     if (fault?.hang) return void setTimeout(() => req.socket.destroy(), fault.hang);
     if (fault?.status || fault?.text !== undefined) return send(fault.status ?? 200, fault.text ?? '{"code":-1,"msg":"synthetic"}', fault.headers);
-    if (host === 'gate') { const a = await gate(req, body, fault); if (!a) { line.status = 'dropped'; return req.socket.destroy(); } return send(a.status, a.body, { 'content-type': a.type }); }
+    if (host === 'gate') { const a = await gate(req, body, fault); if (!a) { line.status = 'dropped'; return req.socket.destroy(); } line.answer = a.body.toString().slice(0, 3e6); return send(a.status, a.body, { 'content-type': a.type }); }
     if (host === 'old.test') {
       const call = u.pathname.split('/').pop();
       try { const lost = (t) => { if (fault?.drop) { line.status = 'dropped'; return req.socket.destroy(); } send(200, t); }; return lost(call === 'crypto_b2_control' ? await one("select rpc.control(($1::jsonb)->'p')::text v", [body.toString()]) : await one('select rpc.receipts($1)::text v', [u.searchParams.get('cycle_key')])); } catch (e) { return send(400, JSON.stringify({ code: e.code, message: e.message })); }
