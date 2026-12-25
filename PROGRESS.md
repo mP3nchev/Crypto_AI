@@ -58,7 +58,7 @@ SHA на самата документация е SHA на commit-а, преда
 |---|---|---|---|
 | M0-01 | Повторна проверка, че Supabase, n8n и Git още съвпадат с базовата ревизия | Разрешение от собственика | `DONE` |
 | M0-02 | Archive tags и клон `migration/vps` | M0-01 | `DONE` |
-| M0-03 | Source Archive за двата проекта и Portable Migration Archive за `crypto_ai` (spec 3.6) | M0-01, Q2 | `IN REVIEW`: архивите от 25.12 са в Google Drive, restore с частния ключ `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#7-финален-архив-25122026) |
+| M0-03 | Source Archive за двата проекта и Portable Migration Archive за `crypto_ai` (spec 3.6) | M0-01, Q2 | `IN REVIEW`: архивите от 25.12 са в Google Drive, restore с частния ключ `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
 | M0-04 | Пълен обезличен архив на двата live workflow-а, основа за новите копия и повторим diff | M0-01 | `DONE` |
 | M0-05 | Матрица на replay входовете, проверка на живия Dashboard и референтни отчети | M0-01; отчети: вход от собственика | `PARTIAL`: матрицата е готова, има 14 контролни стойности; отчетите чакат вход от собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
 | M0-06 | Маркиране на legacy документи и нов root README | M0-02 | `DONE` |
@@ -87,7 +87,7 @@ SHA на самата документация е SHA на commit-а, преда
 | M2-05 | Планиране с `api.skip_begin`, атомарен запис и оценяване в `api.skip_finish` | M2-03 | `IN REVIEW`: изпълнена, чака A2 |
 | M2-06 | `crypto_app.periods`, `ops.period`, `api.period`, `db/period.sql` и `db/period.sh` | M2-03 | `IN REVIEW`: изпълнена, чака A2 |
 | M2-07 | Начално състояние и първи scan в чиста база | M2-06 | `IN REVIEW`: изпълнена, чака A2 |
-| M2-08 | Restore на реалния преносим архив в PostgreSQL 17 | M0-03, M2-04 | `IN REVIEW`: реалният преносим архив е възстановен, 44 таблици, `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#7-финален-архив-25122026) |
+| M2-08 | Restore на реалния преносим архив в PostgreSQL 17 | M0-03, M2-04 | `IN REVIEW`: реалният преносим архив е възстановен, 44 таблици, `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
 | M2-09 | Адаптирани SQL тестове върху новия baseline в CI | M2-04, M2-05, M2-06, M2-07 | `IN REVIEW`: изпълнена, чака A2 |
 
 ### Фаза 3: API и автентикация
@@ -282,4 +282,4 @@ M0-05, M1-07, M4-07, A2, A3 и A4 остават отворени; M0-03 и M2-0
 | 24.12.2026 | Две последни забележки върху `37ba7ed`: F67R2-01 и F67R2-02. Коригирани са само в изолация. [Отчет](docs/vps-migration/PHASE_6_7_REMEDIATION.md#последни-забележки-f67r2-0102). Чака независим преглед. |
 | 24.12.2026 | Оперативни задачи от Етапи 0–2. Off-site backup на `crypto-ai-func` е поправен и работи. Открита е пауза на TECH3 заради TAAPI. M0-03, M0-05, M1-07 и M2-08 остават отворени и чакат собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md). |
 | 24.12.2026 | TAAPI работи отново с нов ключ. Собственикът вдигна паузата, после прекрати TECH3. Scanner е спрян. Миграцията продължава по [кратък план](docs/vps-migration/SHORT_PLAN.md). |
-| 25.12.2026 | Финален архив на двете бази и restore от Google Drive с ключа на собственика: всичко съвпада. M0-03 и M2-08 са `IN REVIEW`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#7-финален-архив-25122026) |
+| 25.12.2026 | Финален архив на двете бази и restore от Google Drive с ключа на собственика: всичко съвпада. M0-03 и M2-08 са `IN REVIEW`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
