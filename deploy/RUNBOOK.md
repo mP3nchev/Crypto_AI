@@ -77,7 +77,7 @@ docker exec <project>-backup-1 /opt/backup/guard.sh ready
 3. `rclone.conf` се поставя в `SECRETS_DIR/backup/`.
 4. Променливи: `AGE_RECIPIENT=age1...`, `TEST_KEY=no`, `DATA_CLASS=real`, `BACKUP_REMOTE=<remote>:crypto-ai/func`, `REQUIRE_OFFSITE=true`.
 5. Собственикът премахва `backup/test.key` и старите локални копия, криптирани с тестовия ключ.
-6. Провери ръчно копие и възстановяване от изтегленото копие на устройството с частния ключ (виж „Възстановяване“). Запиши отпечатания ред `PROOF …` в `backup/restore_proof` (owner 999, mode 0400) и пусни `guard.sh ready`.
+6. Провери възстановяване от изтегленото копие на устройството с частния ключ: `ops/owner_backup_check.sh` възстановява всички бази от последното автоматично копие и записва `restore_proof`. Ръчно (виж „Възстановяване“): Запиши отпечатания ред `PROOF …` в `backup/restore_proof` (owner 999, mode 0400) и пусни `guard.sh ready`.
 
 ```bash
 docker exec crypto-ai-func-backup-1 /opt/backup/backup.sh
