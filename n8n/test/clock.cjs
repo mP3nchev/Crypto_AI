@@ -2,7 +2,7 @@
 // Code nodes see the time in steps of 30 seconds, so that two runs of the same slot write the same received_at.
 const fs = require('fs'), vm = require('vm'), Real = Date, real = Real.now.bind(Real);
 let offset = 0, read = 0;
-const now = () => { const n = real(); if (n - read > 50) { read = n; try { offset = Number(fs.readFileSync('/clock/offset', 'utf8')) || 0; } catch { /* keeps the last one */ } } return n + offset; };
+const now = () => { const n = real(); if (n - read > 50) { read = n; try { const t = fs.readFileSync('/clock/offset', 'utf8'); if (t) offset = Number(t); } catch { /* keeps the last one */ } } return n + offset; };
 const make = (f) => class Date extends Real { constructor(...a) { if (a.length) super(...a); else super(f()); } static now() { return f(); } };
 globalThis.Date = make(now);
 exports.now = now;

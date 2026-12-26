@@ -56,6 +56,27 @@ export function compare(a, b) {
   if (text(a.settings) !== text(b.settings)) out.push({ kind: 'SETTINGS', node: '*' });
   return out;
 }
+// An export of n8n against the approved file, field by field. Only what n8n itself adds is left out, by name: the numbers and dates of its database,
+// the id of a node, the id of the web address of a Wait node, the id of a credential. A field that is not known here is a difference, not something to skip.
+const MADE_BY_N8N = ['id', 'createdAt', 'updatedAt', 'versionId', 'activeVersionId', 'activeVersion', 'versionCounter', 'versionMetadata', 'triggerCount', 'sourceWorkflowId', 'parentFolder', 'homeProject', 'shared',
+  'sharedWithProjects', 'usedCredentials', 'scopes', 'checksum', 'tags', 'meta', 'nodeGroups', 'description'];
+const EMPTY = ['pinData', 'staticData']; // data that would change a run: allowed only when there is none
+export function strict(approved, exported, { active = false } = {}) {
+  const w = structuredClone(exported?.workflow ?? (Array.isArray(exported) && exported.length === 1 ? exported[0] : exported)), out = [], note = (where, what) => out.push(`${where}: ${what}`);
+  if (!Array.isArray(w?.nodes) || typeof w.connections !== 'object') return ['*: not one workflow'];
+  if (w.active !== active) note('*', `active is ${w.active}`); if (w.isArchived) note('*', 'archived');
+  for (const k of EMPTY) if (w[k] != null && Object.keys(w[k]).length && !(k === 'staticData' && active)) note('*', `${k} is not empty`);
+  for (const k of Object.keys(w)) if (![...MADE_BY_N8N, ...EMPTY, 'name', 'nodes', 'connections', 'settings', 'active', 'isArchived'].includes(k)) note('*', `unknown field ${k}`);
+  for (const k of ['name', 'settings']) if (text(w[k] ?? null) !== text(approved[k] ?? null)) note('*', k);
+  const A = new Map(approved.nodes.map((n) => [n.name, n])), B = new Map(w.nodes.map((n) => [n.name, n])); if (B.size !== w.nodes.length) note('*', 'two nodes with one name');
+  for (const k of A.keys()) if (!B.has(k)) note(k, 'missing'); for (const k of B.keys()) if (!A.has(k)) note(k, 'not approved');
+  for (const [k, a] of A) { const b = B.get(k); if (!b) continue;
+    delete b.id; if (a.type === 'n8n-nodes-base.wait') delete b.webhookId;
+    for (const [t, c] of Object.entries(b.credentials ?? {})) { if (typeof c?.id !== 'string' || !c.id) note(k, `credential ${t} is not chosen`); delete c?.id; }
+    for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) if (text(a[f] ?? null) !== text(b[f] ?? null)) note(k, f); }
+  for (const k of new Set([...Object.keys(approved.connections), ...Object.keys(w.connections)])) if (text(approved.connections[k] ?? null) !== text(w.connections[k] ?? null)) note(k, 'connections');
+  return out;
+}
 export function findSecrets(w) {
   const s = JSON.stringify(w), hits = [];
   for (const [k, r] of Object.entries({

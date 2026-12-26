@@ -22,6 +22,11 @@ if [[ -n "$remote" ]]; then # refuse the root of a drive: retention must stay in
 fi
 "$backup_dir/guard.sh" config >/dev/null || fail GUARD
 if [[ -n "$remote" ]]; then rclone_session "$private" || fail RCLONE_CONFIG_MISSING; fi
+# The register names every period, also the archived and the aborted ones. All of them are in each set, whatever the settings say (F67-08).
+if [[ " $DATABASES " == *' crypto_app '* ]]; then
+  periods=$(PGDATABASE=crypto_app psql -XqAt -v ON_ERROR_STOP=1 -c "select database from crypto_app.periods where status<>'DISCARDED' and prepared_at is not null order by 1") || fail REGISTER_NOT_READ
+  DATABASES=$(printf '%s\n' $DATABASES $periods | awk '!x[$0]++' | xargs)
+fi
 for db in $DATABASES; do
   export PGDATABASE=$db
   # Chained with && on purpose: errexit is off inside a command that is followed by ||.
@@ -32,7 +37,7 @@ rm -f "$work/.err"
 if [[ -n "$remote" ]]; then # guard.sh: only the owner's private key can read this number back from a downloaded set
   number=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'); [[ ${#number} == 64 ]] || fail PROOF
   echo "$number" | age -R "$AGE_RECIPIENTS" -o "$work/proof.age" || fail PROOF
-  proof="$stamp $(sha256sum <<<"$number" | cut -d' ' -f1) $(sha256sum < "$AGE_RECIPIENTS" | cut -d' ' -f1)"; unset number
+  proof="$stamp $(sha256sum <<<"$number" | cut -d' ' -f1) $(sha256sum < "$AGE_RECIPIENTS" | cut -d' ' -f1) $(xargs <<<"$DATABASES")"; unset number
 fi
 (cd "$work" && sha256sum -- *.age > SHA256SUMS) || fail CHECKSUM
 mv "$work" "$sets/$stamp"; work="$sets/$stamp"

@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { down, up } from './stack.mjs';
 let s; const M = 60_000, H = 60 * M, T0 = Date.parse('2026-12-17T14:00:00Z'), L = 'crypto_live1', T = 'crypto_twin1', runs = { monitor: 0, scanner: 0, skipped: 0 };
 before(async () => { s = await up(); for (const k of ['monitor', 'scanner']) { await s.add(k); await s.add(k, true); } await s.add('skipped'); });
-after(async () => { await s?.end(); down(); });
+after(async () => { try { await s?.end(); } finally { down(); } });
 const good = (r, name) => { assert.deepEqual([r.mode, r.status, r.error], ['trigger', 'success', null], `${name}: ${r.failed}`); runs[name.replace('old ', '')]++; };
 const both = async (kind, at) => {
   const pair = [`old ${kind}`, kind], [a, b] = await s.fire(pair, at), log = await s.log(); good(a, pair[0]); good(b, kind);

@@ -2,7 +2,7 @@
 # M2-06 and M2-07: life of a period and the first scan of a clean database.
 . "$(dirname "$0")/common.sh"
 P=db/period.sh; status() { q -d crypto_app -c "select status from crypto_app.periods where name='$1'"; }
-$P init isolated >/dev/null; eq 'init can be repeated' "$($P init)" 'OK applied=0 total=3'
+$P init isolated >/dev/null; eq 'init can be repeated' "$($P init)" 'OK applied=0 total=4'
 # Dates relative to now, because the register uses the clock of the database.
 g=$(( $(date +%s) / 7200 * 7200 )); t() { date -u -d "@$((g + $1 * 3600))" +%FT%TZ; }
 
@@ -103,4 +103,17 @@ eq 'warmup of the second period' "$($P warmup second)" WARMUP
 eq 'balance 1000, no position, no signal' "$(q -d crypto_second -c "select balance,initial_capital,(select count(*) from crypto_b5.paper_positions),(select count(*) from crypto_b4.telegram_signals) from crypto_b5.paper_config")" '1000|1000|0|0'
 eq 'cancel before the first scan' "$($P cancel second)" PLANNED
 eq 'the old period is still archived with its data' "$(status first) $(q -d crypto_first -c 'select count(*) from crypto_b5.paper_positions')" 'ARCHIVED 1'
+
+echo '== abort: a cutover that went wrong'
+expect STATUS_IS_PLANNED 'a period that never started is discarded, not aborted' $P abort second --decision 'Stopped after a failed cutover.'
+$P warmup second >/dev/null; q -d crypto_app -c "update crypto_app.periods set status='ACTIVE' where name='second'" # only the status is written by hand
+q -d crypto_second -c "insert into crypto_b5.paper_positions(signal_id,run_id,scan_cycle_id,symbol,status,source,side,available_at) values('c:x','b4','c','BTCUSDT','OPEN','{}',1,now())"
+expect periods_tstzrange_excl 'while it is live its dates are taken' $P create fifth "$(t 1000)" "$(t 1024)" "$(t 1100)"
+expect DECISION_REQUIRED 'without a decision nothing is stopped' $P abort second; expect DECISION_REQUIRED 'nor in the register itself' q -d crypto_app -c "select crypto_app.move('second','ACTIVE','ABORTED','x')"
+m0=$(q -d crypto_second -f db/tests/state.sql); eq 'abort' "$($P abort second --decision 'Stopped after a failed cutover.')" ABORTED; eq 'abort again' "$($P abort second --decision 'Stopped after a failed cutover.')" ALREADY_ABORTED
+eq 'no row was changed: the open position stays open in the record' "$(q -d crypto_second -f db/tests/state.sql)" "$m0"
+eq 'the decision and the facts are kept' "$(q -d crypto_app -c "select owner_decision||' '||(close_facts->>'live') from crypto_app.periods where name='second'")" 'Stopped after a failed cutover. 1'
+expect 'permission denied' 'the API cannot write in it' psql -XqAt -v ON_ERROR_STOP=1 -U crypto_api -d crypto_second -c 'select api.control(null)'
+expect BAD_TRANSITION 'it never starts again' q -d crypto_app -c "select crypto_app.move('second','ABORTED','ACTIVE','A long enough reason')"
+$P create fifth "$(t 1000)" "$(t 1024)" "$(t 1100)" | grep -qx 'OK created fifth'; pass 'its dates are free for a new period with a clean balance'
 finish

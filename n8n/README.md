@@ -31,10 +31,10 @@ node n8n/tools/check.mjs live /path/to/export.json scanner
 node n8n/tools/build.mjs
 ```
 
-Проверка на копие, взето обратно от n8n (файлът остава извън Git):
+Проверка на копие, взето обратно от n8n (файлът остава извън Git). Сравнява се всяко поле с одобреното копие: код, заявки, връзки, график, retries и credentials по име и вид. Вторият адрес е точният адрес на API. С `active` на края копието трябва да е публикувано, без него не трябва:
 
 ```bash
-node n8n/tools/check.mjs work /path/to/export.json scanner
+node n8n/tools/check.mjs export /path/to/export.json scanner http://ADDRESS:8081
 ```
 
 Файл за import с истинския адрес на API:
@@ -46,7 +46,7 @@ node n8n/tools/build.mjs import monitor http://ADDRESS:8081 > /path/outside/git/
 Тестове в n8n (Docker, Node 22, `npm ci` в `api/`, образите `crypto-ai-api:dev` и `crypto-ai-backup:dev`):
 
 ```bash
-n8n/test/run.sh equal skipped faults scan smoke
+n8n/test/run.sh equal skipped faults scan smoke control
 ```
 
 ## Import
@@ -54,4 +54,6 @@ n8n/test/run.sh equal skipped faults scan smoke
 1. В n8n се създава credential **Header Auth** с име `Crypto API internal`: header `Authorization`, стойност `Bearer <token>`. Token се въвежда само там.
 2. Файлът от `build.mjs import` се импортира. Копието остава **непубликувано**.
 3. В HTTP nodes към API се избира `Crypto API internal`, а в `B2 TAAPI` и `B1 HTTP POST TAAPI BULK` съществуващият TAAPI credential.
-4. Копието се изтегля обратно и се проверява с `check.mjs work`. Единствената очаквана разлика е адресът в `Config`.
+4. Копието се изтегля обратно и се проверява с `check.mjs export`. Режимът `work` проверява само файла в Git и **не** стига за копие от n8n.
+
+За пробата по M4-07 има отделен файл: `node n8n/tools/build.mjs import smoke http://ADDRESS:8081`. Той няма активен график, спира преди четвъртата TAAPI заявка и не стига до запис.

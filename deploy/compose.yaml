@@ -97,7 +97,7 @@ services:
       PGHOST: postgres
       PGUSER: crypto_backup
       PGPASSFILE: /secrets/pgpass
-      DATABASES: ${DATABASE}
+      DATABASES: ${BACKUP_DATABASES:-${DATABASE}}
       AGE_RECIPIENTS: /secrets/recipients
       RCLONE_CONFIG: /secrets/rclone.conf
       REMOTE: ${BACKUP_REMOTE:-}
