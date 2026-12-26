@@ -60,7 +60,7 @@ SHA на самата документация е SHA на commit-а, преда
 | M0-02 | Archive tags и клон `migration/vps` | M0-01 | `DONE` |
 | M0-03 | Source Archive за двата проекта и Portable Migration Archive за `crypto_ai` (spec 3.6) | M0-01, Q2 | `IN REVIEW`: архивите от 25.12 са в Google Drive, restore с частния ключ `match=yes`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
 | M0-04 | Пълен обезличен архив на двата live workflow-а, основа за новите копия и повторим diff | M0-01 | `DONE` |
-| M0-05 | Матрица на replay входовете, проверка на живия Dashboard и референтни отчети | M0-01; отчети: вход от собственика | `PARTIAL`: матрицата е готова, има 14 контролни стойности; отчетите чакат вход от собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
+| M0-05 | Матрица на replay входовете, проверка на живия Dashboard и референтни отчети | M0-01; отчети: вход от собственика | `PARTIAL`: собственикът сравни двата Dashboard-а на 26.12 и потвърди, че съвпадат; записани отчети няма. Преди това: матрицата е готова, има 14 контролни стойности; отчетите чакат вход от собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
 | M0-06 | Маркиране на legacy документи и нов root README | M0-02 | `DONE` |
 | M0-07 | `batch9/check.sh` и `batch10/test.sql` в CI | M0-02 | `DONE` |
 
@@ -74,7 +74,7 @@ SHA на самата документация е SHA на commit-а, преда
 | M1-04 | Hostname за func среда, Traefik labels и TLS | M1-03, M1-05, Q3 | `DONE` |
 | M1-05 | CI build на `api`, `dashboard` и `backup` към GHCR | M0-02 | `DONE` |
 | M1-06 | Secrets и PostgreSQL в func среда | M1-03, M1-05 | `DONE` |
-| M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | M1-06, Q1 | `PARTIAL`: off-site копието работи, два автоматични прозореца минаха (24.12, 15:20 и 18:20 UTC); остава restore с ключа на собственика. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
+| M1-07 | Backup service: `age`, off-site upload, retention, status файл и restore | M1-06, Q1 | `IN REVIEW`: off-site копието работи, два автоматични прозореца минаха (24.12, 15:20 и 18:20 UTC); на 26.12 собственикът възстанови трите бази от автоматично копие в Google Drive без разлики (`ops/owner_backup_check.sh`). [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md) |
 
 ### Фаза 2: PostgreSQL и SQL
 
@@ -285,3 +285,4 @@ M0-05, M1-07, M4-07, A2, A3 и A4 остават отворени; M0-03 и M2-0
 | 25.12.2026 | Финален архив на двете бази и restore от Google Drive с ключа на собственика: всичко съвпада. M0-03 и M2-08 са `IN REVIEW`. [Отчет](docs/vps-migration/OPERATIONAL_CLOSURE_REPORT.md#9-финален-архив-25122026) |
 | 25.12.2026 | Новата версия `1108b66` е в `crypto-ai-func`: API, Dashboard и backup са `healthy`. Историята на TECH3 е заредена като `ARCHIVED` само за четене, 19 проверки минаха. Старият Monitor, старият Dashboard и Supabase не са пипани. [Кратък план](docs/vps-migration/SHORT_PLAN.md). |
 | 26.12.2026 | Превключване: `trading.sotirov-penchev.com` показва новия Dashboard от `crypto-ai-func`. Старият Dashboard и Monitor са спрени, без изтриване. Собственикът сравни отчетите и те съвпадат. Остават restore от автоматичния backup, кратък външен преглед и закриване на Supabase. [Кратък план](docs/vps-migration/SHORT_PLAN.md). |
+| 26.12.2026 | Restore от автоматичния backup с ключа на собственика: трите бази без разлики, доказателството е на сървъра, `guard.sh ready` мина. Остават кратък външен преглед и закриване на Supabase. [Кратък план](docs/vps-migration/SHORT_PLAN.md). |
